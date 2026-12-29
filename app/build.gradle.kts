@@ -1,5 +1,6 @@
+
 plugins {
-    id("com.android.application") version "8.7.0"
+    id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
@@ -7,6 +8,7 @@ plugins {
 android {
     namespace = "in.bibipet.history"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "in.bibipet.history"
         minSdk = 26
@@ -14,12 +16,18 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
-    buildFeatures { compose = true }
+
+    buildFeatures {
+        compose = true
+    }
 }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+
     implementation(composeBom)
     androidTestImplementation(composeBom)
+
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -29,5 +37,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
