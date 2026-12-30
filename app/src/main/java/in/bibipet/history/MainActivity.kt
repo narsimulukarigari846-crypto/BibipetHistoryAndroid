@@ -184,8 +184,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             val result = withContext(Dispatchers.IO) {
                 VersionSyncHttp.client.newCall(Request.Builder().url(VERSION_URL)
                     .header("Cache-Control", "no-cache").build()).execute().use { response ->
-                    if (!response.isSuccessful) error("HTTP ${response.code}")
-                    parseSiteVersion(response.body?.string()).orEmpty()
+                    parseSiteVersion(readVersionResponse(response))
+                        ?: error("Version API response invalid or unavailable (HTTP ${response.code})")
                 }
             }
             latestVersion = result.ifBlank { "తెలియదు" }
@@ -522,8 +522,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 val result = withContext(Dispatchers.IO) {
                     VersionSyncHttp.client.newCall(Request.Builder().url(VERSION_URL)
                         .header("Cache-Control", "no-cache").build()).execute().use { response ->
-                        if (!response.isSuccessful) error("HTTP ${response.code}")
-                        parseSiteVersion(response.body?.string()).orEmpty()
+                        parseSiteVersion(readVersionResponse(response))
+                            ?: error("Version API response invalid or unavailable (HTTP ${response.code})")
                     }
                 }
                 val hasPendingRecovery = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false)
