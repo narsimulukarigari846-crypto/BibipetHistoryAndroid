@@ -9,10 +9,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
    - Replace it with an origin-scoped bridge where supported, or remove/restrict native bridge exposure without breaking the remote-control feature.
    - Add tests or an explicit compatibility-safe fallback.
 
-2. **Navigation and external intents**
-   - Verify official-site navigation, redirects, OAuth/login flows, external links, `intent:` URLs, downloads, camera and gallery flows.
-   - Keep untrusted origins from accessing privileged native functionality.
-   - Add regression coverage for allowed and blocked navigation cases.
+2. **Navigation and external intents** — source audit + CI policy/tests complete; device verification remains blocked.
+   - Official HTTPS origin is enforced for WebView navigation, redirect fallback, Apply and pending-recovery URLs; untrusted frames are blocked.
+   - Ordinary HTTP(S), `mailto:` and `tel:` top-level links are handed to external apps; `intent:`, JavaScript, file, content, data, blob, user-info URLs, nonstandard ports and mail-header line breaks are blocked.
+   - JVM regression tests cover allowed and blocked schemes. CI #115–#117 passed tests and APK build.
+   - **Still device-required:** OAuth/login hand-off and callback, external app availability, `target=_blank`, downloads, camera/gallery chooser, redirect behavior and lifecycle interruption. Do not mark these as physically tested.
 
 3. **Background version-check reliability**
    - Verify WorkManager periodic scheduling, unique-work policy, constraints, retry/backoff, timeout behavior, persisted status and UI refresh.
