@@ -151,10 +151,14 @@ fun BibipetHistoryApp() {
                 }
             }
             latestVersion = result.ifBlank { "తెలియదు" }
-            if (installedVersion.isBlank() && result.isNotBlank()) {
-                installedVersion = result
-                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", result).apply()
+            val startupPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
+            val startupRecoveryPending = startupPrefs.getBoolean("sync_restore_pending", false)
+            if (installedVersion.isBlank() && result.isNotBlank() && !startupRecoveryPending) {
+                val versionSaved = startupPrefs.edit().putString("loaded_site_version", result).commit()
+                if (versionSaved) installedVersion = result
+                updateReady = !versionSaved
             } else {
+                // Never mark the new site version as installed while an earlier recovery is pending.
                 updateReady = result.isNotBlank() && result != installedVersion
             }
             lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
@@ -292,12 +296,25 @@ fun BibipetHistoryApp() {
                                                 val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
                                                 val completedVersion = syncPrefs.getString("sync_restore_target_version", "").orEmpty().ifBlank { latestVersion }
                                                 if (completedVersion.isNotBlank() && completedVersion != "తెలియదు") {
-                                                    installedVersion = completedVersion
-                                                    syncPrefs.edit().putString("loaded_site_version", completedVersion).apply()
-                                                    updateReady = false
+                                                    // Commit installed version and pending-state cleanup as one durable transaction.
+                                                    val completionSaved = syncPrefs.edit()
+                                                        .putString("loaded_site_version", completedVersion)
+                                                        .remove("sync_restore_pending")
+                                                        .remove("sync_restore_url")
+                                                        .remove("sync_restore_target_version")
+                                                        .commit()
+                                                    if (completionSaved) {
+                                                        installedVersion = completedVersion
+                                                        updateReady = false
+                                                        status = if (restoreStatus == "restored") "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి." else "మునుపటి Restore పూర్తయినట్లు భద్రపరిచిన నిర్ధారణ లభించింది; Pending Sync స్థితిని సరిచేశాం."
+                                                    } else {
+                                                        updateReady = true
+                                                        status = "Restore పూర్తయింది; కానీ Version/ Pending స్థితి నిల్వ కాలేదు. Recovery సమాచారం అలాగే ఉంచాం."
+                                                    }
+                                                } else {
+                                                    updateReady = true
+                                                    status = "Restore పూర్తయింది; Version నిర్ధారణ అందలేదు. Pending Recovery‌ను అలాగే ఉంచాం."
                                                 }
-                                                syncPrefs.edit().remove("sync_restore_pending").remove("sync_restore_url").remove("sync_restore_target_version").apply()
-                                                status = if (restoreStatus == "restored") "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి." else "మునుపటి Restore పూర్తయినట్లు భద్రపరిచిన నిర్ధారణ లభించింది; Pending Sync స్థితిని సరిచేశాం."
                                             } else if (restoreStatus == "snapshot-conflict") {
                                                 updateReady = true
                                                 status = "Primary, Backup Snapshot‌ల మధ్య Conflict ఉంది. ఏ కాపీని తొలగించలేదు; Pending Recovery అలాగే ఉంచాం. పరిశీలించి మళ్లీ ప్రయత్నించండి."
@@ -353,10 +370,11 @@ fun BibipetHistoryApp() {
                         JSONObject(response.body?.string().orEmpty()).optString("version")
                     }
                 }
-                updateReady = result.isNotBlank() && result != installedVersion
+                val hasPendingRecovery = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false)
                 latestVersion = result.ifBlank { latestVersion }
+                updateReady = hasPendingRecovery || (result.isNotBlank() && result != installedVersion)
                 lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-                status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Apply నొక్కితే పేజీ తాజా అవుతుంది." else "మీరు తాజా వెర్షన్‌లో ఉన్నారు."
+                status = if (hasPendingRecovery) "మునుపటి Recovery Pending‌లో ఉంది. Apply నొక్కితే అదే Recovery కొనసాగుతుంది." else if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Apply నొక్కితే పేజీ తాజా అవుతుంది." else "మీరు తాజా వెర్షన్‌లో ఉన్నారు."
             } catch (e: Exception) {
                 status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
             } finally {
