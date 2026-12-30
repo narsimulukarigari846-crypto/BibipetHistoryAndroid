@@ -70,6 +70,43 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun acceptsRedirectsOnSameOfficialHttpsPath() {
+        assertEquals(true, isSameOfficialRestorePage(
+            "https://bibipet-history-live-free.onrender.com/forms/?from=old",
+            "https://bibipet-history-live-free.onrender.com/forms#restored",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+    }
+
+    @Test
+    fun rejectsUntrustedRestoreUrls() {
+        assertEquals(false, isSameOfficialRestorePage(
+            "http://bibipet-history-live-free.onrender.com/forms",
+            "https://bibipet-history-live-free.onrender.com/forms",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+        assertEquals(false, isSameOfficialRestorePage(
+            "https://evil.example/forms",
+            "https://bibipet-history-live-free.onrender.com/forms",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+        assertEquals(false, isSameOfficialRestorePage(
+            "not a url", "https://bibipet-history-live-free.onrender.com/forms",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+    }
+
+    @Test
+    fun retriesOnlyTransientRestoreFailuresWithinLimit() {
+        assertEquals(true, shouldRetryRestore("partial", 1, 6))
+        assertEquals(true, shouldRetryRestore("restore-error", 5, 6))
+        assertEquals(false, shouldRetryRestore("snapshot-conflict", 1, 6))
+        assertEquals(false, shouldRetryRestore("restored", 1, 6))
+        assertEquals(false, shouldRetryRestore("partial", 6, 6))
+        assertEquals(false, shouldRetryRestore("partial", 0, 6))
+    }
+
+    @Test
     fun rejectsEmptyResponse() {
         assertNull(parseSiteVersion(""))
         assertNull(parseSiteVersion(null))
