@@ -37,6 +37,9 @@ internal object VersionSyncHttp {
     }
 }
 
+internal fun shouldRetryVersionHttpStatus(code: Int): Boolean =
+    code == 408 || code == 429 || code in 500..599
+
 internal fun isTrustedVersionEndpoint(candidateUrl: String): Boolean {
     return try {
         val uri = URI(candidateUrl)
@@ -109,6 +112,14 @@ class UpdateSync(
                 .build()
 
             VersionSyncHttp.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    markCheckFailed()
+                    return@withContext if (shouldRetryVersionHttpStatus(response.code)) {
+                        Result.retry()
+                    } else {
+                        Result.failure()
+                    }
+                }
                 val version = parseSiteVersion(readVersionResponse(response))
                 if (version == null) {
                     markCheckFailed()
