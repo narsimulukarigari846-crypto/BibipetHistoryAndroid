@@ -90,6 +90,23 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun nativeBridgeRequiresOfficialTopLevelDocument() {
+        val official = "https://bibipet-history-live-free.onrender.com/"
+        assertEquals(true, shouldAcceptNativeBridgeMessage(
+            true, "https://bibipet-history-live-free.onrender.com", official
+        ))
+        assertEquals(false, shouldAcceptNativeBridgeMessage(
+            false, "https://bibipet-history-live-free.onrender.com", official
+        ))
+        assertEquals(false, shouldAcceptNativeBridgeMessage(
+            true, "https://attacker.example", official
+        ))
+        assertEquals(false, shouldAcceptNativeBridgeMessage(
+            true, "http://bibipet-history-live-free.onrender.com", official
+        ))
+    }
+
+    @Test
     fun acceptsRedirectsOnSameOfficialHttpsPath() {
         assertEquals(true, isSameOfficialRestorePage(
             "https://bibipet-history-live-free.onrender.com/forms/?from=old",
