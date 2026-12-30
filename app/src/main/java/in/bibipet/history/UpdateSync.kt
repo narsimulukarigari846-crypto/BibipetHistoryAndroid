@@ -18,6 +18,16 @@ private const val VERSION_URL =
     "https://aqvnqdziuojbsczthtnn.supabase.co/functions/v1/bibipet-visitor-api?mode=version"
 private const val SYNC_PREFS = "bibipet_sync_state"
 
+internal object VersionSyncHttp {
+    val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(25, TimeUnit.SECONDS)
+            .build()
+    }
+}
+
 internal fun parseSiteVersion(responseBody: String?): String? {
     if (responseBody.isNullOrBlank()) return null
     return try {
@@ -47,7 +57,7 @@ class UpdateSync(
                 .header("Cache-Control", "no-cache")
                 .build()
 
-            OkHttpClient().newCall(request).execute().use { response ->
+            VersionSyncHttp.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     markCheckFailed()
                     return@withContext Result.retry()
