@@ -42,6 +42,7 @@ private const val SAVE_PAGE_STATE_JS = """(function(){var key="__bibipet_sync_sn
 private const val RESTORE_PAGE_STATE_JS = """(function(){try{var key="__bibipet_sync_snapshot",backup="__bibipet_sync_snapshot_backup";function readValidSnapshot(storageKey){try{var raw=localStorage.getItem(storageKey);if(!raw)return null;var parsed=JSON.parse(raw);if(!parsed||parsed.schema!==1||(parsed.snapshotId!==undefined&&(typeof parsed.snapshotId!=="string"||parsed.snapshotId.length<8||parsed.snapshotId.length>128))||!Array.isArray(parsed.fields)||typeof parsed.savedAt!=="number"||!Number.isFinite(parsed.savedAt)||parsed.fields.length>5000||!Number.isFinite(parsed.x)||!Number.isFinite(parsed.y)||!parsed.fields.every(function(f){return f===null||(f&&typeof f==="object"&&Number.isInteger(f.i)&&f.i>=0&&f.i<5000&&typeof f.tag==="string"&&/^[A-Z][A-Z0-9]*$/.test(f.tag)&&typeof f.type==="string"&&typeof f.id==="string"&&typeof f.name==="string"&&(f.value===null||typeof f.value==="string"||typeof f.value==="number"||(Array.isArray(f.value)&&f.value.every(function(v){return typeof v==="string";})))&&(f.checked===null||typeof f.checked==="boolean")&&(f.html===null||typeof f.html==="string");}))return null;return parsed;}catch(e){return null;}}var primary=readValidSnapshot(key),secondary=readValidSnapshot(backup),s=null;if(primary&&secondary){if((primary.savedAt===secondary.savedAt&&localStorage.getItem(key)!==localStorage.getItem(backup))||(primary.snapshotId&&secondary.snapshotId&&primary.snapshotId===secondary.snapshotId&&localStorage.getItem(key)!==localStorage.getItem(backup)))return {status:"snapshot-conflict",missing:0,restored:0};s=primary.savedAt>=secondary.savedAt?primary:secondary;}else s=primary||secondary;if(!s){if(localStorage.getItem(key)===null&&localStorage.getItem(backup)===null){try{var done=JSON.parse(localStorage.getItem("__bibipet_sync_restore_complete")||"null");if(done&&done.schema===2&&done.path===location.pathname&&typeof done.savedAt==="number"&&Number.isFinite(done.savedAt)&&typeof done.restoreId==="string"&&done.restoreId.length>=8)return {status:"no-snapshot-complete",missing:0,restored:0};}catch(e){}return {status:"no-snapshot-unverified",missing:0,restored:0};}return {status:"restore-error",missing:0,restored:0};}var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));var missing=0,restored=0;(s.fields||[]).forEach(function(f){if(!f)return;var e=null;if(f.id)e=es.find(function(x){return x.id===f.id&&x.tagName===f.tag;});if(!e&&f.name)e=es.find(function(x){return x.name===f.name&&x.tagName===f.tag&&((f.type!=="radio"&&f.type!=="checkbox")||(x.type===f.type&&x.value===f.value));});if(!e&&!f.id&&!f.name)e=es[f.i];if(!e){missing++;return;}var fieldPending=false;if(f.html!==null&&e.isContentEditable){e.innerHTML=f.html;}else if(e.tagName==="SELECT"&&e.multiple&&Array.isArray(f.value)){var wanted=f.value;Array.from(e.options).forEach(function(o){o.selected=wanted.indexOf(o.value)!==-1;});if(wanted.some(function(v){return !Array.from(e.options).some(function(o){return o.value===v;});}))fieldPending=true;}else{if(f.value!==null&&"value" in e){if(e.tagName==="SELECT"&&!Array.from(e.options).some(function(o){return o.value===String(f.value);}))fieldPending=true;var p=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:e.tagName==="SELECT"?HTMLSelectElement.prototype:HTMLInputElement.prototype;var d=Object.getOwnPropertyDescriptor(p,"value");if(d&&d.set)d.set.call(e,f.value);else e.value=f.value;}if(f.checked!==null&&"checked" in e){var c=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"checked");if(c&&c.set)c.set.call(e,f.checked);else e.checked=f.checked;}}e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));restored++;if(fieldPending)missing++;});window.scrollTo(s.x||0,s.y||0);if(missing===0){try{var restoreId=s.snapshotId||("legacy-"+String(s.savedAt)+"-"+String(s.fields.length)+"-"+String(s.x)+"-"+String(s.y));var completion=JSON.stringify({schema:2,restoreId:restoreId,savedAt:s.savedAt,path:location.pathname});localStorage.setItem("__bibipet_sync_restore_complete",completion);if(localStorage.getItem("__bibipet_sync_restore_complete")!==completion)return {status:"cleanup-pending",missing:0,restored:restored};localStorage.removeItem(backup);if(localStorage.getItem(backup)!==null)return {status:"cleanup-pending",missing:0,restored:restored};localStorage.removeItem(key);if(localStorage.getItem(key)!==null)return {status:"cleanup-pending",missing:0,restored:restored};}catch(cleanupError){return {status:"cleanup-pending",missing:0,restored:restored};}}return {status:missing===0?"restored":"partial",missing:missing,restored:restored};}catch(e){return {status:"restore-error",missing:0,restored:0};}})();"""
 
 class MainActivity : ComponentActivity() {
+    internal var activeWebView: WebView? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
     private val photoPickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
@@ -80,7 +81,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         scheduleUpdateSync(applicationContext)
-        setContent { BibipetHistoryApp() }
+        setContent { BibipetHistoryApp(savedInstanceState) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        activeWebView?.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        activeWebView?.let { webView ->
+            if (!webView.isDestroyed) {
+                webView.stopLoading()
+                webView.destroy()
+            }
+        }
+        activeWebView = null
+        super.onDestroy()
     }
 }
 
@@ -140,7 +157,7 @@ private class BibipetNativeBridge(context: Context) {
 }
 
 @Composable
-fun BibipetHistoryApp() {
+fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
     val context = LocalContext.current
     var status by remember { mutableStateOf("వెబ్‌సైట్‌తో కనెక్ట్ అవుతోంది…") }
     val syncPrefs = remember { context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE) }
@@ -478,11 +495,25 @@ fun BibipetHistoryApp() {
                         }
                     }
                     webViewRef = this
+                    (context as? MainActivity)?.activeWebView = this
                     val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
                     val hasPendingRestore = syncPrefs.getBoolean("sync_restore_pending", false)
                     val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
                     val safeRecoveryUrl = isOfficialHttpsOrigin(recoveryUrl, BIBIPET_WEBSITE_URL)
-                    loadUrl(if (hasPendingRestore && safeRecoveryUrl) recoveryUrl else BIBIPET_WEBSITE_URL)
+                    val restoredHistory = savedInstanceState?.let { restoreState(it) }
+                    if (restoredHistory == null) {
+                        loadUrl(if (hasPendingRestore && safeRecoveryUrl) recoveryUrl else BIBIPET_WEBSITE_URL)
+                    }
+                }
+            },
+            onRelease = { released ->
+                if (webViewRef === released) webViewRef = null
+                if ((context as? MainActivity)?.activeWebView === released) {
+                    (context as? MainActivity)?.activeWebView = null
+                }
+                if (!released.isDestroyed) {
+                    released.stopLoading()
+                    released.destroy()
                 }
             },
             modifier = Modifier.fillMaxSize()
