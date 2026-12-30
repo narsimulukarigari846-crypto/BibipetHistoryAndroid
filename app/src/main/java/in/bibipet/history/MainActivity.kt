@@ -214,8 +214,9 @@ fun BibipetHistoryApp() {
                                         val result = try { JSONObject(restoreResult ?: "{}") } catch (_: Exception) { JSONObject() }
                                         val restoreStatus = result.optString("status", "restore-error")
                                         val missing = result.optInt("missing", 0)
-                                        if (restoreStatus == "partial" && attempt < 6) {
-                                            view.postDelayed({ restoreWithRetry(attempt + 1) }, 500L)
+                                        if (restoreStatus != "restored" && attempt < 6) {
+                                            val retryDelay = 500L * attempt
+                                            view.postDelayed({ restoreWithRetry(attempt + 1) }, retryDelay)
                                         } else {
                                             if (restoreStatus == "restored") {
                                                 installedVersion = latestVersion
@@ -224,10 +225,10 @@ fun BibipetHistoryApp() {
                                                 status = "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి."
                                             } else if (restoreStatus == "partial") {
                                                 updateReady = true
-                                                status = "కొత్త వెర్షన్ పేజీ తెరచింది; $missing ఫీల్డ్‌లు ఇంకా సిద్ధంగా లేవు. వివరాలు సేవ్‌లోనే ఉన్నాయి. మళ్లీ Apply ప్రయత్నించండి."
+                                                status = "కొత్త వెర్షన్ పేజీ తెరచింది; $missing ఫీల్డ్‌లు ఇంకా సిద్ధంగా లేవు. సేవ్ చేసిన వివరాలు అలాగే ఉన్నాయి. మళ్లీ Apply ప్రయత్నించండి."
                                             } else {
                                                 updateReady = true
-                                                status = "పేజీ తెరచింది; ఫారమ్ వివరాల పునరుద్ధరణ నిర్ధారించబడలేదు. సేవ్ చేసిన వివరాలు అలాగే ఉన్నాయి. మళ్లీ Apply ప్రయత్నించండి."
+                                                status = "పునరుద్ధరణ స్థితి ($restoreStatus) నిర్ధారించబడలేదు. సేవ్ చేసిన వివరాలు అలాగే ఉన్నాయి. మళ్లీ Apply ప్రయత్నించండి."
                                             }
                                             pendingApply = false
                                         }
