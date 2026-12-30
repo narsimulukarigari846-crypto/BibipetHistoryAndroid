@@ -31,7 +31,10 @@ internal object VersionSyncHttp {
 internal fun parseSiteVersion(responseBody: String?): String? {
     if (responseBody.isNullOrBlank()) return null
     return try {
-        val value = org.json.JSONObject(responseBody).opt("version") as? String
+        val tokener = org.json.JSONTokener(responseBody)
+        val payload = tokener.nextValue() as? org.json.JSONObject ?: return null
+        if (tokener.nextClean() != '\u0000') return null
+        val value = payload.opt("version") as? String
         value?.trim()?.takeIf { it.isNotEmpty() }
     } catch (_: Exception) {
         null
