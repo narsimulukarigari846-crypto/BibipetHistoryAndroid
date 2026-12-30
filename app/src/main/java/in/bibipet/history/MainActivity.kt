@@ -1,6 +1,9 @@
 package `in`.bibipet.history
 
+import android.content.Context
+import android.hardware.ConsumerIrManager
 import android.os.Bundle
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -8,50 +11,173 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 
 private const val BIBIPET_WEBSITE_URL = "https://bibipet-history-live-free.onrender.com/"
+private const val VERSION_URL = "https://aqvnqdziuojbsczthtnn.supabase.co/functions/v1/bibipet-visitor-api?mode=version"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         scheduleUpdateSync(applicationContext)
-        setContent {
-            BibipetHistoryApp()
+        setContent { BibipetHistoryApp() }
+    }
+}
+
+private class BibipetNativeBridge(context: Context) {
+    private val appContext = context.applicationContext
+    private val ir = appContext.getSystemService(Context.CONSUMER_IR_SERVICE) as? ConsumerIrManager
+
+    @JavascriptInterface
+    fun irAvailable(): Boolean = ir?.hasIrEmitter() == true
+
+    @JavascriptInterface
+    fun send(device: String, brand: String, key: String): String {
+        if (ir?.hasIrEmitter() != true) return "ఈ ఫోన్‌లో Android IR transmitter అందుబాటులో లేదు."
+        if (!device.equals("tv", true) || !brand.contains("skyworth", true)) {
+            return "ఈ పరికరం/బ్రాండ్ కోసం ధృవీకరించిన IR profile ఇంకా అందుబాటులో లేదు."
         }
+        val command = when (key.uppercase()) {
+            "POWER" -> 0x0C
+            "MUTE" -> 0x0D
+            "VOL_UP" -> 0x14
+            "VOL_DOWN" -> 0x15
+            else -> return "ఈ Skyworth profile‌లో ఈ బటన్‌కు ధృవీకరించిన కోడ్ లేదు."
+        }
+        return try {
+            ir.transmit(38000, samsung32(0x0E, command))
+            "IR సిగ్నల్ పంపబడింది. పరికరంలో స్పందన ఉందా పరీక్షించండి."
+        } catch (e: Exception) {
+            "IR పంపడంలో లోపం: ${e.message ?: "తెలియని లోపం"}"
+        }
+    }
+
+    private fun samsung32(address: Int, command: Int): IntArray {
+        val bits = (address and 0xFF) or
+            ((address xor 0xFF and 0xFF) shl 8) or
+            ((command and 0xFF) shl 16) or
+            ((command xor 0xFF and 0xFF) shl 24)
+        val out = ArrayList<Int>(68)
+        out.add(4500); out.add(4500)
+        for (i in 0 until 32) {
+            out.add(560)
+            out.add(if (((bits ushr i) and 1) == 1) 1690 else 560)
+        }
+        out.add(560)
+        return out.toIntArray()
     }
 }
 
 @Composable
 fun BibipetHistoryApp() {
     val context = LocalContext.current
-    val webView = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            settings.setSupportMultipleWindows(false)
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-            loadUrl(BIBIPET_WEBSITE_URL)
+    var status by remember { mutableStateOf("వెబ్‌సైట్‌తో కనెక్ట్ అవుతోంది…") }
+    var latestVersion by remember { mutableStateOf("తెలియదు") }
+    var syncBusy by remember { mutableStateOf(false) }
+    var updateReady by remember { mutableStateOf(false) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var savedUrl by remember { mutableStateOf(BIBIPET_WEBSITE_URL) }
+    var savedScroll by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        try {
+            val result = withContext(Dispatchers.IO) {
+                OkHttpClient().newCall(Request.Builder().url(VERSION_URL)
+                    .header("Cache-Control", "no-cache").build()).execute().use { response ->
+                    if (!response.isSuccessful) error("HTTP ${response.code}")
+                    JSONObject(response.body?.string().orEmpty()).optString("version")
+                }
+            }
+            latestVersion = result.ifBlank { "తెలియదు" }
+            status = "తాజా వెర్షన్ చెక్ పూర్తయింది"
+        } catch (e: Exception) {
+            status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
         }
     }
 
-    BackHandler(enabled = webView.canGoBack()) {
-        webView.goBack()
+    BackHandler(enabled = webViewRef?.canGoBack() == true) { webViewRef?.goBack() }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Text("Sync: $latestVersion", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            TextButton(enabled = !syncBusy, onClick = {
+                syncBusy = true
+                status = "తాజా వెర్షన్ పరిశీలిస్తోంది…"
+                // Recheck is handled by the same no-cache endpoint.
+            }) { Text(if (syncBusy) "Checking…" else "Sync") }
+            if (updateReady) {
+                TextButton(onClick = {
+                    val w = webViewRef ?: return@TextButton
+                    w.evaluateJavascript("window.scrollY") { y ->
+                        savedScroll = y?.toDoubleOrNull()?.toInt() ?: 0
+                        savedUrl = w.url ?: BIBIPET_WEBSITE_URL
+                        w.reload()
+                    }
+                }) { Text("Apply") }
+            }
+        }
+        Text(status, modifier = Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall)
+        AndroidView(
+            factory = {
+                WebView(it).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.setSupportMultipleWindows(false)
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    addJavascriptInterface(BibipetNativeBridge(context), "BibipetNative")
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String) {
+                            if (savedScroll > 0 && url == savedUrl) {
+                                view.evaluateJavascript("window.scrollTo(0,$savedScroll)", null)
+                            }
+                        }
+                    }
+                    webChromeClient = WebChromeClient()
+                    webViewRef = this
+                    loadUrl(BIBIPET_WEBSITE_URL)
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 
-    AndroidView(
-        factory = { webView },
-        modifier = Modifier.fillMaxSize()
-    )
+    LaunchedEffect(syncBusy) {
+        if (syncBusy) {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    OkHttpClient().newCall(Request.Builder().url(VERSION_URL)
+                        .header("Cache-Control", "no-cache").build()).execute().use { response ->
+                        if (!response.isSuccessful) error("HTTP ${response.code}")
+                        JSONObject(response.body?.string().orEmpty()).optString("version")
+                    }
+                }
+                updateReady = result.isNotBlank() && result != latestVersion
+                latestVersion = result.ifBlank { latestVersion }
+                status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Apply నొక్కితే పేజీ తాజా అవుతుంది." else "మీరు తాజా వెర్షన్‌లో ఉన్నారు."
+            } catch (e: Exception) {
+                status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
+            } finally {
+                syncBusy = false
+            }
+        }
+    }
 }
