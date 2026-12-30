@@ -40,10 +40,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
    - Regression tests cover trusted endpoint, TLS/host/port/path restrictions, HTTP status handling, content type, redirect response and oversized payload. CI #127–#131 passed Unit Tests and APK Build.
    - **Still required:** controlled offline/online and captive portal testing, real Supabase endpoint headers/cache behavior, transient outage/recovery, retry scheduling under WorkManager constraints, and verifying website deployment/version changes against the live endpoint.
 
-7. **Release and APK integrity**
-   - Verify Gradle wrapper/dependency versions, SDK compatibility, manifest permissions/provider paths, package/version metadata, signing configuration and artifact provenance.
-   - Verify the final APK artifact is from the exact audited commit and installable build job.
-   - Do not publish a release artifact before explicit final approval.
+7. **Release and APK integrity** — CI artifact provenance improved; public release intentionally disabled; signed-release acceptance remains blocked.
+   - CI pins Gradle 8.9 and Java 17 and builds with Android SDK 35 / build-tools 35.0.0. Repository currently has no Gradle Wrapper files; CI installs the pinned Gradle distribution directly. Package is `in.bibipet.history`, versionCode 3 / versionName 1.0.2, minSdk 26 / targetSdk 35.
+   - Current CI output is `assembleDebug` (debug-key signed), not a production-signed release APK. It is uploaded only as a private, 7-day CI artifact. Public GitHub Release publishing has been removed from the workflow, including the former commit-message auto-publish path. Build job has read-only repository permission; no release write token is granted.
+   - CI #133–#134 passed Unit Tests, APK build and private artifact upload. #134 verified the current workflow contains only the build-and-test job; no public release job ran.
+   - **Release blockers:** no production signing config/key or signing-key custody/rotation procedure; no release build type/variant, checksum/signature verification, reproducible artifact attestation, wrapper distribution checksum, dependency lock/SBOM or pinned action commit SHAs. Do not publish or distribute this debug APK as final.
+   - The current artifact is a CI test build only. A production-signed APK requires a separate approved signing setup and explicit release approval after the audit is complete.
 
 8. **Website–Android version/content synchronization**
    - Verify the Supabase version endpoint matches the currently published Render website version.
