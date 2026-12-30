@@ -222,7 +222,7 @@ fun BibipetHistoryApp() {
                             w.reload()
                         } else {
                             pendingApply = false
-                            status = if (saveResult == "\\\"snapshot-conflict\\\"") "Primary, Backup Snapshot‌లలో విభేదం ఉంది. ఏ కాపీని తొలగించలేదు; Recovery‌ను పరిశీలించండి." else "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
+                            status = if (saveResult == "\"snapshot-conflict\"") "Primary, Backup Snapshot‌లలో విభేదం ఉంది. ఏ కాపీని తొలగించలేదు; Recovery‌ను పరిశీలించండి." else "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
                         }
                     }
                 }) { Text("Apply") }
