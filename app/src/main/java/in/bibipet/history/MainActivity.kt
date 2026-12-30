@@ -154,7 +154,7 @@ fun BibipetHistoryApp() {
                 OkHttpClient().newCall(Request.Builder().url(VERSION_URL)
                     .header("Cache-Control", "no-cache").build()).execute().use { response ->
                     if (!response.isSuccessful) error("HTTP ${response.code}")
-                    JSONObject(response.body?.string().orEmpty()).optString("version")
+                    parseSiteVersion(response.body?.string()).orEmpty()
                 }
             }
             latestVersion = result.ifBlank { "తెలియదు" }
@@ -406,7 +406,7 @@ fun BibipetHistoryApp() {
                     OkHttpClient().newCall(Request.Builder().url(VERSION_URL)
                         .header("Cache-Control", "no-cache").build()).execute().use { response ->
                         if (!response.isSuccessful) error("HTTP ${response.code}")
-                        JSONObject(response.body?.string().orEmpty()).optString("version")
+                        parseSiteVersion(response.body?.string()).orEmpty()
                     }
                 }
                 val hasPendingRecovery = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false)
