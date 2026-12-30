@@ -15,10 +15,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
    - JVM regression tests cover allowed and blocked schemes. CI #115–#117 passed tests and APK build.
    - **Still device-required:** OAuth/login hand-off and callback, external app availability, `target=_blank`, downloads, camera/gallery chooser, redirect behavior and lifecycle interruption. Do not mark these as physically tested.
 
-3. **Background version-check reliability**
-   - Verify WorkManager periodic scheduling, unique-work policy, constraints, retry/backoff, timeout behavior, persisted status and UI refresh.
-   - Confirm that a background version check only detects a new version; it must not falsely claim that WebView content was applied.
-   - Confirm manual Sync and Apply remain available and pending recovery is never overwritten.
+3. **Background version-check reliability** — source audit complete; CI verification and device scheduling checks tracked separately.
+   - WorkManager uses unique periodic work (`BibipetHistoryUpdate`), 12-hour interval, `UPDATE` policy and connected-network constraint.
+   - HTTP client has 10s connect, 15s read and 25s call timeouts; unsuccessful HTTP, invalid JSON and exceptions set `last_check_ok=false` and return `Result.retry()`.
+   - Explicit exponential retry backoff is 30 seconds (WorkManager applies its platform maximum); successful checks persist latest version, timestamp and success state. Background worker only detects versions; it does not claim WebView content was applied.
+   - Manual Sync/Apply remain separate; pending recovery is not overwritten by the worker.
+   - **Still device-required:** Doze, battery restrictions, force-stop, offline/online transitions, reboot persistence and actual periodic execution timing.
 
 4. **Recovery transaction and lifecycle**
    - Audit process death, app restart, rotation/recreation, WebView reload, redirect, delayed/stale callbacks and duplicate callbacks.
