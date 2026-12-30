@@ -9,22 +9,29 @@ internal fun shouldPersistInstalledVersion(status: String, version: String?): Bo
     return recoveryConfirmed && !version.isNullOrBlank() && version != "తెలియదు"
 }
 
-/** Accept only HTTPS pages on the configured official host and the same normalized path. */
-internal fun isSameOfficialRestorePage(first: String?, second: String?, officialUrl: String): Boolean {
-    if (first.isNullOrBlank() || second.isNullOrBlank()) return false
+/** Accept only the configured HTTPS origin, with no user-info or nonstandard port. */
+internal fun isOfficialHttpsOrigin(candidateUrl: String?, officialUrl: String): Boolean {
+    if (candidateUrl.isNullOrBlank()) return false
     return try {
         val official = java.net.URI(officialUrl)
-        val a = java.net.URI(first)
-        val b = java.net.URI(second)
+        val candidate = java.net.URI(candidateUrl)
         fun isDefaultHttpsPort(port: Int): Boolean = port == -1 || port == 443
-        if (!"https".equals(official.scheme, ignoreCase = true) ||
-            !"https".equals(a.scheme, ignoreCase = true) ||
-            !"https".equals(b.scheme, ignoreCase = true) ||
-            official.host.isNullOrBlank() ||
-            !official.host.equals(a.host, ignoreCase = true) ||
-            !official.host.equals(b.host, ignoreCase = true) ||
-            a.rawUserInfo != null || b.rawUserInfo != null ||
-            !isDefaultHttpsPort(a.port) || !isDefaultHttpsPort(b.port)) return false
+        "https".equals(official.scheme, ignoreCase = true) &&
+            "https".equals(candidate.scheme, ignoreCase = true) &&
+            !official.host.isNullOrBlank() &&
+            official.host.equals(candidate.host, ignoreCase = true) &&
+            candidate.rawUserInfo == null &&
+            isDefaultHttpsPort(candidate.port)
+    } catch (_: Exception) { false }
+}
+
+/** Redirect-safe recovery matching: same trusted HTTPS origin and normalized path. */
+internal fun isSameOfficialRestorePage(first: String?, second: String?, officialUrl: String): Boolean {
+    if (!isOfficialHttpsOrigin(first, officialUrl) ||
+        !isOfficialHttpsOrigin(second, officialUrl)) return false
+    return try {
+        val a = java.net.URI(first!!)
+        val b = java.net.URI(second!!)
         fun normalizedPath(uri: java.net.URI): String =
             uri.path.orEmpty().trimEnd('/').ifBlank { "/" }
         normalizedPath(a) == normalizedPath(b)
