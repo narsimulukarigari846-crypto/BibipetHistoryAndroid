@@ -68,10 +68,13 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 
 ## Additional comprehensive audit queue
 
-10. **Android manifest and permission minimization**
-    - Inventory every requested permission and exported component; remove anything unnecessary.
-    - Check intent filters, android:exported, backup flags, cleartext traffic policy, network security config and app-link verification.
-    - Verify FileProvider authorities, path scope and temporary URI grants; never expose broad filesystem paths.
+10. **Android manifest and permission minimization** — manifest source review and hardening applied; physical chooser/device tests remain.
+    - Manifest requests only INTERNET, ACCESS_NETWORK_STATE and TRANSMIT_IR; consumer IR hardware is optional. Camera/gallery use external picker/camera intents and temporary FileProvider URI grants, so no broad storage or CAMERA runtime permission is declared.
+    - Only MainActivity is exported, with the launcher MAIN/LAUNCHER filter. FileProvider is explicitly non-exported and grants temporary URI permissions.
+    - FileProvider exposes only app cache `images/` (not filesDir, external storage or the whole cache). Camera chooser grants read/write URI access to the selected camera intent.
+    - Changed `android:allowBackup` from true to false to avoid copying app-private sync/recovery preferences across backup/restore; set `android:usesCleartextTraffic=false` explicitly. HTTPS-only WebView and version API policies remain in code.
+    - CI #137 passed Unit Tests, APK build and private artifact upload.
+    - **Still required:** verify manifest merger output, Android 12+ backup/device-transfer behavior, camera/gallery permission and URI grants on physical devices, cancellation/repeated chooser lifecycle, and confirm no future library adds permissions or exported components. No physical-device test claimed.
 
 11. **Data privacy and local storage**
     - Identify all personal/form data stored locally, its retention period and deletion behavior.
