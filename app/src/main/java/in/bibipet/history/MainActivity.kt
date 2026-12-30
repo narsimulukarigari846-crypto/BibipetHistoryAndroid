@@ -326,11 +326,30 @@ fun BibipetHistoryApp() {
                             view: WebView,
                             request: android.webkit.WebResourceRequest
                         ): Boolean {
-                            if (!isOfficialHttpsOrigin(request.url.toString(), BIBIPET_WEBSITE_URL)) {
-                                status = "భద్రత కోసం అధికారిక Bibipet History HTTPS వెబ్‌సైట్‌కే నావిగేషన్ పరిమితం చేయబడింది."
+                            val destination = request.url.toString()
+                            if (isOfficialHttpsOrigin(destination, BIBIPET_WEBSITE_URL)) return false
+
+                            // Never let an embedded frame navigate to an untrusted origin.
+                            if (!request.isForMainFrame) {
+                                status = "భద్రత కోసం బాహ్య ఫ్రేమ్ నావిగేషన్ నిరోధించబడింది."
                                 return true
                             }
-                            return false
+
+                            // Hand ordinary web, email, and phone links to the user's external apps.
+                            // Dangerous schemes (intent:, javascript:, file:, content:, data:, blob:) stay blocked.
+                            if (isSafeExternalNavigation(destination)) {
+                                return try {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                                    status = "బాహ్య లింక్‌ను సంబంధిత యాప్‌లో తెరిచాం."
+                                    true
+                                } catch (_: Exception) {
+                                    status = "ఈ బాహ్య లింక్‌ను తెరవడానికి సరైన యాప్ అందుబాటులో లేదు."
+                                    true
+                                }
+                            }
+
+                            status = "భద్రత కోసం ఈ రకమైన బాహ్య లింక్ నిరోధించబడింది."
+                            return true
                         }
 
                         override fun onReceivedSslError(
