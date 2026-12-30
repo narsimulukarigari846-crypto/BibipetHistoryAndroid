@@ -89,14 +89,16 @@ class MainActivity : ComponentActivity() {
         activeWebView?.saveState(outState)
     }
 
-    override fun onDestroy() {
-        activeWebView?.let { webView ->
-            if (!webView.isDestroyed) {
-                webView.stopLoading()
-                webView.destroy()
-            }
+    internal fun releaseWebView(webView: WebView) {
+        if (activeWebView === webView) {
+            activeWebView = null
+            webView.stopLoading()
+            webView.destroy()
         }
-        activeWebView = null
+    }
+
+    override fun onDestroy() {
+        activeWebView?.let { releaseWebView(it) }
         super.onDestroy()
     }
 }
@@ -508,13 +510,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             },
             onRelease = { released ->
                 if (webViewRef === released) webViewRef = null
-                if ((context as? MainActivity)?.activeWebView === released) {
-                    (context as? MainActivity)?.activeWebView = null
-                }
-                if (!released.isDestroyed) {
-                    released.stopLoading()
-                    released.destroy()
-                }
+                (context as? MainActivity)?.releaseWebView(released)
             },
             modifier = Modifier.fillMaxSize()
         )
