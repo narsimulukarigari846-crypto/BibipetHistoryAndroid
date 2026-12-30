@@ -22,11 +22,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
    - Manual Sync/Apply remain separate; pending recovery is not overwritten by the worker.
    - **Still device-required:** Doze, battery restrictions, force-stop, offline/online transitions, reboot persistence and actual periodic execution timing.
 
-4. **Recovery transaction and lifecycle**
-   - Audit process death, app restart, rotation/recreation, WebView reload, redirect, delayed/stale callbacks and duplicate callbacks.
-   - Verify SharedPreferences commit failures preserve pending recovery.
-   - Verify primary/backup snapshot conflicts, corruption, cleanup interruption and completion-marker replay.
-   - Expand deterministic JVM tests for policy decisions and add instrumentation tests where feasible.
+4. **Recovery transaction and lifecycle** — source review and WebView lifecycle hardening in progress; full acceptance remains blocked.
+   - Existing recovery flow uses durable SharedPreferences commits for pending state and completion cleanup; stale restore callbacks are invalidated by a per-WebView run ID and URL matching; transient restore errors are bounded-retried.
+   - Added WebView back/forward state save/restore through Activity instance state and explicit WebView disposal on AndroidView release / Activity destruction. CI #123 passed Unit Tests and APK Build.
+   - **Limitations:** WebView `saveState/restoreState` does not guarantee preservation of live DOM form values. The app's explicit Apply snapshot path remains the reliable form-state recovery mechanism; rotation/process-death behavior still needs physical-device verification.
+   - **Still required:** process kill/restart at each recovery transaction boundary, rotation during edit/restore, duplicate callback and delayed retry behavior, SharedPreferences commit failure simulation, and primary/backup conflict/cleanup interruption tests.
 
 5. **Snapshot JavaScript validation**
    - Check save/restore schema parity, malformed values, duplicate field identities, dynamic forms, radio/checkbox groups, multi-select, contenteditable, file/password exclusion and oversized data.
