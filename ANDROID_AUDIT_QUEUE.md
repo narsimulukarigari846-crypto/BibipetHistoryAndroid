@@ -76,11 +76,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - CI #137 passed Unit Tests, APK build and private artifact upload.
     - **Still required:** verify manifest merger output, Android 12+ backup/device-transfer behavior, camera/gallery permission and URI grants on physical devices, cancellation/repeated chooser lifecycle, and confirm no future library adds permissions or exported components. No physical-device test claimed.
 
-11. **Data privacy and local storage**
-    - Identify all personal/form data stored locally, its retention period and deletion behavior.
-    - Ensure passwords, authentication tokens and sensitive fields are not captured in snapshots, logs or analytics.
-    - Review Android backup/restore behavior so private recovery data is not unexpectedly copied or lost.
-    - Verify logout/account switching does not leak one user's form state into another session.
+11. **Data privacy and local storage** — source inventory complete; persistence/deletion policy and WebView HTML safety remain release blockers.
+    - App SharedPreferences store only sync/recovery metadata (installed version, pending URL/version/flag, last check timestamp/result). No auth tokens or password values were found in Android source logging or preferences. No logging/analytics calls were found in app source.
+    - Apply snapshots are stored in the official website origin's WebView localStorage and include non-password/non-file form values, field IDs/names, checkbox state and scroll position. Password and file inputs are explicitly excluded. Snapshot/backup are removed only after a verified successful restore; conflict/partial/failed restore deliberately retains data to avoid loss. This means a failed recovery can retain personal form data until successful restore or user clears app/site data.
+    - Set `android:allowBackup=false` in manifest (CI #137 passed), preventing Android app backup from copying private app data. This intentionally means pending recovery preferences are not restored through Android backup after reinstall/device migration.
+    - **Remaining blockers:** no in-app “clear saved recovery data” control or documented retention period; verify WebView localStorage deletion when app data is cleared/uninstalled; no multi-account/logout isolation model has been identified in the wrapper. Generic contenteditable snapshot stores `innerHTML` and restore assigns it to `innerHTML`; although the current published page has no static contenteditable fields, this must be changed to safe text-only restore or rigorously sanitized before any such field is used. No physical or multi-account tests claimed.
 
 12. **Web content trust and browser hardening**
     - Review JavaScript enablement, DOM storage, mixed content, file access, content access, universal file access, Safe Browsing and popup/window settings.
