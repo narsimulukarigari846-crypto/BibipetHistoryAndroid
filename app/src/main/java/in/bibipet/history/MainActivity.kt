@@ -223,22 +223,33 @@ fun BibipetHistoryApp() {
                     webViewClient = object : WebViewClient() {
                         private var restoreRunId = 0
 
+                        private fun sameRestorePage(first: String?, second: String?): Boolean {
+                            if (first.isNullOrBlank() || second.isNullOrBlank()) return false
+                            val a = Uri.parse(first)
+                            val b = Uri.parse(second)
+                            if (a.scheme != "https" || b.scheme != "https" || a.host != b.host ||
+                                a.host != Uri.parse(BIBIPET_WEBSITE_URL).host) return false
+                            fun normalizedPath(uri: Uri): String = uri.path.orEmpty().trimEnd('/').ifBlank { "/" }
+                            return normalizedPath(a) == normalizedPath(b)
+                        }
+
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                             super.onPageStarted(view, url, favicon)
-                            if (url != savedUrl) {
+                            if (!sameRestorePage(url, savedUrl)) {
                                 restoreRunId++
                                 restoreInProgress = false
                             }
                         }
 
                         override fun onPageFinished(view: WebView, url: String) {
-                            if (url == savedUrl && !restoreInProgress && (pendingApply || context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false))) {
+                            if (sameRestorePage(url, savedUrl) && !restoreInProgress && (pendingApply || context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false))) {
+                                savedUrl = url
                                 restoreInProgress = true
                                 val activeRestoreRun = ++restoreRunId
                                 fun restoreWithRetry(attempt: Int) {
-                                    if (activeRestoreRun != restoreRunId || view.url != savedUrl) return
+                                    if (activeRestoreRun != restoreRunId || !sameRestorePage(view.url, savedUrl)) return
                                     view.evaluateJavascript(RESTORE_PAGE_STATE_JS) { restoreResult ->
-                                        if (activeRestoreRun != restoreRunId || view.url != savedUrl) return@evaluateJavascript
+                                        if (activeRestoreRun != restoreRunId || !sameRestorePage(view.url, savedUrl)) return@evaluateJavascript
                                         val result = try { JSONObject(restoreResult ?: "{}") } catch (_: Exception) { JSONObject() }
                                         val restoreStatus = result.optString("status", "restore-error")
                                         val missing = result.optInt("missing", 0)
