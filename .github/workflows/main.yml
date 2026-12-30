@@ -50,6 +50,9 @@ jobs:
           curl --fail --location --silent --show-error https://raw.githubusercontent.com/narsimulukarigari846-crypto/bibipet-history-live/main/bibipet-history-logo.png -o app/src/main/res/drawable-nodpi/bibipet_app_icon_image.png
           test -s app/src/main/res/drawable-nodpi/bibipet_app_icon_image.png
 
+      - name: Run Android unit tests
+        run: gradle testDebugUnitTest
+
       - name: Build installable APK
         run: gradle assembleDebug
 
