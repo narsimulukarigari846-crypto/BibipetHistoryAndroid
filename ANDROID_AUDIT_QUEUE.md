@@ -82,11 +82,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - Set `android:allowBackup=false` in manifest (CI #137 passed), preventing Android app backup from copying private app data. This intentionally means pending recovery preferences are not restored through Android backup after reinstall/device migration.
     - **Remaining blockers:** no in-app “clear saved recovery data” control or documented retention period; verify WebView localStorage deletion when app data is cleared/uninstalled; no multi-account/logout isolation model has been identified in the wrapper. Generic contenteditable snapshot stores `innerHTML` and restore assigns it to `innerHTML`; although the current published page has no static contenteditable fields, this must be changed to safe text-only restore or rigorously sanitized before any such field is used. No physical or multi-account tests claimed.
 
-12. **Web content trust and browser hardening**
-    - Review JavaScript enablement, DOM storage, mixed content, file access, content access, universal file access, Safe Browsing and popup/window settings.
-    - Ensure external links open safely and cannot silently downgrade HTTPS.
-    - Check redirect chains and subresource behavior; origin allowlisting must be exact and tested.
-    - Validate TLS failures, certificate changes and captive-portal/network interception behavior.
+12. **Web content trust and browser hardening** — explicit WebView local-file restrictions added; CI passed; runtime redirect/subresource/device validation remains.
+    - JavaScript and DOM storage remain enabled because the official site and Apply/restore require them. Safe Browsing is enabled; mixed content is NEVER_ALLOW; JavaScript auto-popup and multiple windows are disabled.
+    - Explicitly disabled `allowFileAccess`, `allowFileAccessFromFileURLs` and `allowUniversalAccessFromFileURLs`. Kept `allowContentAccess=true` for user-selected `content://` images through the file chooser; FileProvider remains cache/images-only.
+    - WebView top-level navigation and native bridge are restricted to the exact official HTTPS origin; external HTTP(S), mailto and tel links are handed to external apps under the safe-navigation policy; dangerous schemes and untrusted subframes are blocked. TLS errors cancel.
+    - CI #140 passed Unit Tests, APK build and private artifact upload.
+    - **Still required:** test actual redirects and subresources, target=_blank and popup attempts, content URI upload after file-access restriction, certificate error handling, captive portal, WebView versions and any CDN/third-party origins the current site needs. CI does not prove browser runtime behavior.
 
 13. **File chooser, camera and downloads**
     - Test cancel, repeated chooser launches, lifecycle interruption, permission denial and callback cleanup.
