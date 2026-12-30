@@ -182,11 +182,14 @@ fun BibipetHistoryApp() {
                     restoreInProgress = false
                     val w = webViewRef ?: return@TextButton
                     savedUrl = w.url ?: BIBIPET_WEBSITE_URL
-                    context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("sync_restore_url", savedUrl).apply()
                     w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
                         if (saveResult == "\"saved\"") {
                             pendingApply = true
-                            context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putBoolean("sync_restore_pending", true).apply()
+                            context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit()
+                                .putString("sync_restore_url", savedUrl)
+                                .putString("sync_restore_target_version", latestVersion)
+                                .putBoolean("sync_restore_pending", true)
+                                .apply()
                             status = "ఫారమ్ వివరాలు తాత్కాలికంగా భద్రపరచబడ్డాయి. తాజా పేజీ తెరుస్తోంది…"
                             w.reload()
                         } else {
@@ -237,12 +240,16 @@ fun BibipetHistoryApp() {
                                             val retryDelay = 500L * attempt
                                             view.postDelayed({ restoreWithRetry(attempt + 1) }, retryDelay)
                                         } else {
-                                            if (restoreStatus == "restored") {
-                                                installedVersion = latestVersion
-                                                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
-                                                updateReady = false
-                                                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().remove("sync_restore_pending").remove("sync_restore_url").apply()
-                                                status = "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి."
+                                            if (restoreStatus == "restored" || restoreStatus == "no-snapshot") {
+                                                val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
+                                                val completedVersion = syncPrefs.getString("sync_restore_target_version", "").orEmpty().ifBlank { latestVersion }
+                                                if (completedVersion.isNotBlank() && completedVersion != "తెలియదు") {
+                                                    installedVersion = completedVersion
+                                                    syncPrefs.edit().putString("loaded_site_version", completedVersion).apply()
+                                                    updateReady = false
+                                                }
+                                                syncPrefs.edit().remove("sync_restore_pending").remove("sync_restore_url").remove("sync_restore_target_version").apply()
+                                                status = if (restoreStatus == "restored") "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి." else "గత Restore ఇప్పటికే పూర్తయింది; మిగిలిన Pending Sync స్థితిని సరిచేశాం."
                                             } else if (restoreStatus == "cleanup-pending") {
                                                 updateReady = true
                                                 status = "ఫారమ్ వివరాలు తిరిగి వచ్చాయి; Snapshot cleanup నిర్ధారణ కాలేదు. Recovery స్థితి అలాగే ఉంచాం."
@@ -269,7 +276,10 @@ fun BibipetHistoryApp() {
                         }
                     }
                     webViewRef = this
-                    loadUrl(BIBIPET_WEBSITE_URL)
+                    val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
+                    val hasPendingRestore = syncPrefs.getBoolean("sync_restore_pending", false)
+                    val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
+                    loadUrl(if (hasPendingRestore && recoveryUrl.isNotBlank()) recoveryUrl else BIBIPET_WEBSITE_URL)
                 }
             },
             modifier = Modifier.fillMaxSize()
