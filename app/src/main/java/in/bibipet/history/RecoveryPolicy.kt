@@ -59,7 +59,7 @@ internal fun isSafeExternalNavigation(candidateUrl: String?): Boolean {
         when (candidate.scheme?.lowercase(java.util.Locale.ROOT)) {
             "https", "http" -> !candidate.host.isNullOrBlank() &&
                 candidate.rawUserInfo == null &&
-                candidate.port == -1 || candidate.port == if (candidate.scheme.equals("https", true)) 443 else 80
+                (candidate.port == -1 || candidate.port == if (candidate.scheme.equals("https", true)) 443 else 80)
             "mailto" -> candidate.rawSchemeSpecificPart.isNotBlank() &&
                 !candidate.rawSchemeSpecificPart.contains('\\r') && !candidate.rawSchemeSpecificPart.contains('\\n')
             "tel" -> candidate.rawSchemeSpecificPart.matches(Regex("[+0-9(). -]{3,32}"))
