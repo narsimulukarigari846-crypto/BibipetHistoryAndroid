@@ -33,7 +33,7 @@ internal fun isSameOfficialRestorePage(first: String?, second: String?, official
         val a = java.net.URI(first!!)
         val b = java.net.URI(second!!)
         fun normalizedPath(uri: java.net.URI): String =
-            uri.path.orEmpty().trimEnd('/').ifBlank { "/" }
+            uri.rawPath.orEmpty().trimEnd('/').ifBlank { "/" }
         normalizedPath(a) == normalizedPath(b)
     } catch (_: Exception) { false }
 }
