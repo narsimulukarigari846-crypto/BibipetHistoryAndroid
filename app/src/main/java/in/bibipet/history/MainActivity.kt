@@ -310,6 +310,11 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 WebView(it).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    // The app never loads local file URLs; selected content:// images still use the chooser.
+                    settings.allowFileAccess = false
+                    settings.allowFileAccessFromFileURLs = false
+                    settings.allowUniversalAccessFromFileURLs = false
+                    settings.allowContentAccess = true
                     settings.safeBrowsingEnabled = true
                     settings.loadsImagesAutomatically = true
                     settings.javaScriptCanOpenWindowsAutomatically = false
