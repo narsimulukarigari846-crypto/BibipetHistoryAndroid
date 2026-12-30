@@ -303,6 +303,37 @@ fun BibipetHistoryApp() {
                             return false
                         }
 
+                        override fun onReceivedSslError(
+                            view: WebView,
+                            handler: android.webkit.SslErrorHandler,
+                            error: android.net.http.SslError
+                        ) {
+                            handler.cancel()
+                            status = "భద్రత కోసం SSL సర్టిఫికేట్ లోపం ఉన్న పేజీని తెరవలేదు."
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: android.webkit.WebResourceRequest,
+                            error: android.webkit.WebResourceError
+                        ) {
+                            super.onReceivedError(view, request, error)
+                            if (request.isForMainFrame) {
+                                status = "వెబ్‌సైట్ లోడ్ కాలేదు. Internet కనెక్షన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."
+                            }
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView,
+                            request: android.webkit.WebResourceRequest,
+                            response: android.webkit.WebResourceResponse
+                        ) {
+                            super.onReceivedHttpError(view, request, response)
+                            if (request.isForMainFrame) {
+                                status = "వెబ్‌సైట్ స్పందనలో HTTP లోపం (${response.statusCode}). కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి."
+                            }
+                        }
+
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                             super.onPageStarted(view, url, favicon)
                             // Every navigation invalidates callbacks and delayed retries from the prior page load,
