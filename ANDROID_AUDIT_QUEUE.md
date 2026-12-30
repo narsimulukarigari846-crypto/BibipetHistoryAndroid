@@ -47,10 +47,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
    - **Release blockers:** no production signing config/key or signing-key custody/rotation procedure; no release build type/variant, checksum/signature verification, reproducible artifact attestation, wrapper distribution checksum, dependency lock/SBOM or pinned action commit SHAs. Do not publish or distribute this debug APK as final.
    - The current artifact is a CI test build only. A production-signed APK requires a separate approved signing setup and explicit release approval after the audit is complete.
 
-8. **Website–Android version/content synchronization**
-   - Verify the Supabase version endpoint matches the currently published Render website version.
-   - Confirm WebView reload applies current website content while preserving user form state.
-   - Recheck Render/GitHub/Vercel deployment consistency and free-tier constraints; no paid deployment or service.
+8. **Website–Android version/content synchronization** — critical parity defects identified; one hosting deployment caught up; end-to-end synchronization remains BLOCKED.
+   - GitHub `main` is version 57 at commit `d5488ed161c567f0d05cb19879c13c68522c6208`. Vercel Production is READY on the exact same commit.
+   - Render was behind at version 56 / commit `302956c7828cd7dc1094dced864edcd41509652e`; the parity workflow #24 failed at the Render commit check. Triggered a free static-site redeploy; Render now reports a `live` deployment on exact GitHub commit `d5488ed161c567f0d05cb19879c13c68522c6208`. The next scheduled parity run / live `version.json` check is still required to confirm the published JSON version is 57.
+   - **Website version UI defect:** current `index.html` still hardcodes `CURRENT="49"` and displays `LIVE · v49`, while GitHub `version.json` is 57. This can cause the live page to report a false update available. Version-history automation currently updates `version.json` but does not update these two `index.html` values.
+   - **Supabase/Android version defect:** deployed Edge Function is active at version 157 but returns a fixed semantic `SITE_VERSION="20261230-video-songs-only-v2"`; the embedded page script contains another older `SITE_VERSION="20261228-heritage-poster-horse-audio-v3-youtube-search"`. The function's `SOURCE_URL` points to a Vercel deployment created 2026-12-27, older than current Production commit from 2026-12-30. Thus the app/API version and current website version 57 are not a single source of truth, and the page-content source may be stale.
+   - **Next required:** define one deployment-aware version source; update version-history automation to keep the visible badge/checker in sync; make Android version endpoint reflect the exact Render content version; update/verify Edge Function page source; then pass the scheduled `Sync To All` checks for exact Render commit, Vercel version, Render version and Supabase version. No paid services introduced.
 
 9. **Device-only validation (must be reported separately from CI)**
    - Test on a physical Android device: clean install, upgrade, offline/online transitions, process kill/restart, form recovery, camera/gallery, external links and IR remote availability.
