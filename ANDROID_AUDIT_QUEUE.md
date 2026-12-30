@@ -33,9 +33,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
    - Existing backup/primary validation and partial-restore cleanup rules remain in place. CI #125 passed Kotlin Unit Tests and APK Build; these jobs do not execute the embedded JavaScript in a real WebView.
    - **Remaining risks/tests:** duplicate DOM IDs/names and dynamic form identity, radio/checkbox groups, multi-select, contenteditable behavior and HTML sanitization, malformed localStorage, quota failures, and partial restore must be tested with a browser/WebView harness. The current published `index.html` has no static `contenteditable` elements, but the generic restore code still supports contenteditable HTML and must be reviewed before release.
 
-6. **Network and HTTP behavior**
-   - Verify connect/read/call timeouts, transient versus permanent failures, retry limits, stale cached responses and offline recovery.
-   - Confirm status timestamps and last-check success flags are truthful.
+6. **Network and HTTP behavior** — bounded response handling and HTTP failure classification added; source/CI checks passed, live network/device validation remains.
+   - Shared OkHttp client uses 10s connect, 15s read and 25s call timeouts; automatic HTTP and HTTPS redirects are disabled for the version endpoint.
+   - Version responses must be successful JSON from the exact pinned Supabase HTTPS host/path, without user-info or nonstandard ports. Responses are capped at 64 KiB even when Content-Length is missing or inaccurate; malformed, oversized, non-JSON and untrusted responses are rejected.
+   - Worker and both foreground version checks now use the same bounded parser. HTTP 408, 429 and 5xx are retried; redirects and other 4xx responses are treated as permanent failures. Invalid JSON/network exceptions remain retryable. Request uses `Cache-Control: no-cache`; no OkHttp disk cache is configured.
+   - Regression tests cover trusted endpoint, TLS/host/port/path restrictions, HTTP status handling, content type, redirect response and oversized payload. CI #127–#131 passed Unit Tests and APK Build.
+   - **Still required:** controlled offline/online and captive portal testing, real Supabase endpoint headers/cache behavior, transient outage/recovery, retry scheduling under WorkManager constraints, and verifying website deployment/version changes against the live endpoint.
 
 7. **Release and APK integrity**
    - Verify Gradle wrapper/dependency versions, SDK compatibility, manifest permissions/provider paths, package/version metadata, signing configuration and artifact provenance.
