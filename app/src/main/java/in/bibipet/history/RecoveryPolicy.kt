@@ -61,7 +61,8 @@ internal fun isSafeExternalNavigation(candidateUrl: String?): Boolean {
                 candidate.rawUserInfo == null &&
                 (candidate.port == -1 || candidate.port == if (candidate.scheme.equals("https", true)) 443 else 80)
             "mailto" -> candidate.rawSchemeSpecificPart.isNotBlank() &&
-                candidate.rawSchemeSpecificPart.none { it.code < 32 || it.code == 127 }
+                candidate.rawSchemeSpecificPart.none { it.code < 32 || it.code == 127 } &&
+                !Regex("%0[ad]", RegexOption.IGNORE_CASE).containsMatchIn(candidate.rawSchemeSpecificPart)
             "tel" -> candidate.rawSchemeSpecificPart.matches(Regex("[+0-9(). -]{3,32}"))
             else -> false
         }
