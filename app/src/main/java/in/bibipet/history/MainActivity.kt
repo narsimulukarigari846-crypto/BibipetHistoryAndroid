@@ -139,7 +139,6 @@ fun BibipetHistoryApp() {
     var updateReady by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var savedUrl by remember { mutableStateOf(BIBIPET_WEBSITE_URL) }
-    var savedScroll by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         try {
@@ -176,7 +175,6 @@ fun BibipetHistoryApp() {
             TextButton(enabled = !syncBusy, onClick = {
                 syncBusy = true
                 status = "తాజా వెర్షన్ పరిశీలిస్తోంది…"
-                // Recheck is handled by the same no-cache endpoint.
             }) { Text(if (syncBusy) "Checking…" else "Sync") }
             if (updateReady) {
                 TextButton(onClick = {
@@ -213,15 +211,19 @@ fun BibipetHistoryApp() {
                                         if (restoreStatus == "partial" && attempt < 6) {
                                             view.postDelayed({ restoreWithRetry(attempt + 1) }, 500L)
                                         } else {
-                                            installedVersion = latestVersion
-                                            context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
-                                            updateReady = false
-                                            pendingApply = false
-                                            status = when (restoreStatus) {
-                                                "restored" -> "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి."
-                                                "partial" -> "తాజా వెర్షన్ వర్తింపజేసింది; $missing ఫీల్డ్‌లు ఇంకా కనిపించలేదు. సేవ్ చేసిన వివరాలు తదుపరి ప్రయత్నం కోసం ఉంచబడ్డాయి."
-                                                else -> "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాల పునరుద్ధరణను నిర్ధారించలేకపోయాం."
+                                            if (restoreStatus == "restored") {
+                                                installedVersion = latestVersion
+                                                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
+                                                updateReady = false
+                                                status = "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి."
+                                            } else if (restoreStatus == "partial") {
+                                                updateReady = true
+                                                status = "కొత్త వెర్షన్ పేజీ తెరచింది; $missing ఫీల్డ్‌లు ఇంకా సిద్ధంగా లేవు. వివరాలు సేవ్‌లోనే ఉన్నాయి. మళ్లీ Apply ప్రయత్నించండి."
+                                            } else {
+                                                updateReady = true
+                                                status = "పేజీ తెరచింది; ఫారమ్ వివరాల పునరుద్ధరణ నిర్ధారించబడలేదు. సేవ్ చేసిన వివరాలు అలాగే ఉన్నాయి. మళ్లీ Apply ప్రయత్నించండి."
                                             }
+                                            pendingApply = false
                                         }
                                     }
                                 }
