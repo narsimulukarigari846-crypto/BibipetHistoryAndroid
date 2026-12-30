@@ -70,6 +70,26 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun acceptsOnlyOfficialHttpsOriginForWebViewNavigation() {
+        assertEquals(true, isOfficialHttpsOrigin(
+            "https://bibipet-history-live-free.onrender.com/new-page?x=1",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+        assertEquals(false, isOfficialHttpsOrigin(
+            "https://evil.example/new-page",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+        assertEquals(false, isOfficialHttpsOrigin(
+            "http://bibipet-history-live-free.onrender.com/",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+        assertEquals(false, isOfficialHttpsOrigin(
+            "https://bibipet-history-live-free.onrender.com.attacker.example/",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+    }
+
+    @Test
     fun acceptsRedirectsOnSameOfficialHttpsPath() {
         assertEquals(true, isSameOfficialRestorePage(
             "https://bibipet-history-live-free.onrender.com/forms/?from=old",
