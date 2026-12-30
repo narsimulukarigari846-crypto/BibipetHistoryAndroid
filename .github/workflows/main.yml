@@ -19,10 +19,10 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-and-release:
+  build-and-test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -57,8 +57,28 @@ jobs:
       - name: Build installable APK
         run: gradle assembleDebug
 
-      - name: Publish public APK download (final builds only)
-        if: contains(github.event.head_commit.message, '[final-apk]') || (github.event_name == 'workflow_dispatch' && inputs.publish_final == true)
+      - name: Upload CI APK artifact (not a public release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: bibipet-history-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-approved-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_final == true
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK built by the successful CI job
+        uses: actions/download-artifact@v4
+        with:
+          name: bibipet-history-debug-apk
+          path: release-assets
+
+      - name: Publish explicitly approved APK release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
@@ -67,7 +87,7 @@ jobs:
             Official Bibipet History Android app.
             Download BibipetHistory.apk and install it on Android.
             This is a sideload APK build; Android may ask you to allow installation from your browser.
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: release-assets/app-debug.apk
           overwrite_files: true
           make_latest: true
         env:
