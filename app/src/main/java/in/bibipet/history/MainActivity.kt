@@ -179,6 +179,7 @@ fun BibipetHistoryApp() {
             }) { Text(if (syncBusy) "Checking…" else "Sync") }
             if (updateReady) {
                 TextButton(onClick = {
+                    restoreInProgress = false
                     val w = webViewRef ?: return@TextButton
                     savedUrl = w.url ?: BIBIPET_WEBSITE_URL
                     context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("sync_restore_url", savedUrl).apply()
