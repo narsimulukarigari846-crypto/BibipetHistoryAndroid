@@ -211,15 +211,29 @@ fun BibipetHistoryApp() {
                     settings.cacheMode = WebSettings.LOAD_DEFAULT
                     addJavascriptInterface(BibipetNativeBridge(context), "BibipetNative")
                     webViewClient = object : WebViewClient() {
+                        private var restoreRunId = 0
+
+                        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            super.onPageStarted(view, url, favicon)
+                            if (url != savedUrl) {
+                                restoreRunId++
+                                restoreInProgress = false
+                            }
+                        }
+
                         override fun onPageFinished(view: WebView, url: String) {
                             if (url == savedUrl && !restoreInProgress && (pendingApply || context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false))) {
                                 restoreInProgress = true
+                                val activeRestoreRun = ++restoreRunId
                                 fun restoreWithRetry(attempt: Int) {
+                                    if (activeRestoreRun != restoreRunId || view.url != savedUrl) return
                                     view.evaluateJavascript(RESTORE_PAGE_STATE_JS) { restoreResult ->
+                                        if (activeRestoreRun != restoreRunId || view.url != savedUrl) return@evaluateJavascript
                                         val result = try { JSONObject(restoreResult ?: "{}") } catch (_: Exception) { JSONObject() }
                                         val restoreStatus = result.optString("status", "restore-error")
                                         val missing = result.optInt("missing", 0)
-                                        if (restoreStatus != "restored" && restoreStatus != "cleanup-pending" && attempt < 6) {
+                                        val retryable = restoreStatus == "partial" || restoreStatus == "restore-error"
+                                        if (retryable && attempt < 6) {
                                             val retryDelay = 500L * attempt
                                             view.postDelayed({ restoreWithRetry(attempt + 1) }, retryDelay)
                                         } else {
