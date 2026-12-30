@@ -97,6 +97,25 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun rejectsNonStandardPortsAndUserInfo() {
+        assertEquals(false, isSameOfficialRestorePage(
+            "https://bibipet-history-live-free.onrender.com:8443/forms",
+            "https://bibipet-history-live-free.onrender.com/forms",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+        assertEquals(false, isSameOfficialRestorePage(
+            "https://attacker@bibipet-history-live-free.onrender.com/forms",
+            "https://bibipet-history-live-free.onrender.com/forms",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+        assertEquals(false, isSameOfficialRestorePage(
+            "https://bibipet-history-live-free.onrender.com/forms",
+            "https://bibipet-history-live-free.onrender.com/forms",
+            "http://bibipet-history-live-free.onrender.com/"
+        ))
+    }
+
+    @Test
     fun retriesOnlyTransientRestoreFailuresWithinLimit() {
         assertEquals(true, shouldRetryRestore("partial", 1, 6))
         assertEquals(true, shouldRetryRestore("restore-error", 5, 6))
