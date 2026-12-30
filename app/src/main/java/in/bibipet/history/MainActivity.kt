@@ -180,9 +180,15 @@ fun BibipetHistoryApp() {
                 TextButton(onClick = {
                     val w = webViewRef ?: return@TextButton
                     savedUrl = w.url ?: BIBIPET_WEBSITE_URL
-                    w.evaluateJavascript(SAVE_PAGE_STATE_JS) {
-                        pendingApply = true
-                        w.reload()
+                    w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
+                        if (saveResult == "\"saved\"") {
+                            pendingApply = true
+                            status = "ఫారమ్ వివరాలు తాత్కాలికంగా భద్రపరచబడ్డాయి. తాజా పేజీ తెరుస్తోంది…"
+                            w.reload()
+                        } else {
+                            pendingApply = false
+                            status = "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
+                        }
                     }
                 }) { Text("Apply") }
             }
