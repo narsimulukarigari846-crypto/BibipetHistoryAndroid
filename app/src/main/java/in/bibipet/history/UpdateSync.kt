@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 private const val VERSION_URL =
@@ -20,11 +19,14 @@ private const val VERSION_URL =
 private const val SYNC_PREFS = "bibipet_sync_state"
 
 internal fun parseSiteVersion(responseBody: String?): String? {
-    return try {
-        JSONObject(responseBody.orEmpty()).optString("version").takeIf { it.isNotBlank() }
-    } catch (_: Exception) {
-        null
-    }
+    if (responseBody.isNullOrBlank()) return null
+
+    // Keep parsing independent of Android's org.json runtime so JVM unit tests
+    // can exercise the same logic used by the worker.
+    val match = Regex(""""version"\\s*:\\s*"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"""")
+        .find(responseBody) ?: return null
+
+    return match.groupValues[1].takeIf { it.isNotBlank() }
 }
 
 class UpdateSync(
