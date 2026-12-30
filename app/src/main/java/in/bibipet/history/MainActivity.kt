@@ -11,12 +11,13 @@ import androidx.core.content.FileProvider
 import java.io.File
 import android.hardware.ConsumerIrManager
 import android.os.Bundle
-import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -33,6 +34,7 @@ import okhttp3.Request
 import org.json.JSONObject
 
 private const val BIBIPET_WEBSITE_URL = "https://bibipet-history-live-free.onrender.com/"
+private const val BIBIPET_ORIGIN = "https://bibipet-history-live-free.onrender.com"
 private const val VERSION_URL = "https://aqvnqdziuojbsczthtnn.supabase.co/functions/v1/bibipet-visitor-api?mode=version"
 
 private const val SAVE_PAGE_STATE_JS = """(function(){var key="__bibipet_sync_snapshot",backup="__bibipet_sync_snapshot_backup";function valid(raw){try{var p=JSON.parse(raw);return !!(p&&p.schema===1&&(!p.snapshotId||(typeof p.snapshotId==="string"&&p.snapshotId.length>=8&&p.snapshotId.length<=128))&&Array.isArray(p.fields)&&p.fields.length<=5000&&typeof p.savedAt==="number"&&Number.isFinite(p.savedAt)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.fields.every(function(f){return f===null||(f&&typeof f==="object"&&Number.isInteger(f.i)&&f.i>=0&&f.i<5000&&typeof f.tag==="string"&&/^[A-Z][A-Z0-9]*$/.test(f.tag)&&typeof f.type==="string"&&typeof f.id==="string"&&typeof f.name==="string"&&(f.value===null||typeof f.value==="string"||typeof f.value==="number"||(Array.isArray(f.value)&&f.value.every(function(v){return typeof v==="string";})) )&&(f.checked===null||typeof f.checked==="boolean")&&(f.html===null||typeof f.html==="string");}));}catch(e){return false;}}var old=localStorage.getItem(key),oldBackup=localStorage.getItem(backup);var primaryValid=old!==null&&valid(old),backupValid=oldBackup!==null&&valid(oldBackup);if(old!==null&&!primaryValid&&!backupValid)return "integrity-error";if(old===null&&oldBackup!==null){if(backupValid)return "snapshot-pending";return "integrity-error";}if(old!==null&&!primaryValid&&backupValid){try{localStorage.setItem(key,oldBackup);if(localStorage.getItem(key)!==oldBackup)return "conflict-repair-failed";}catch(repairError){return "conflict-repair-failed";}return "snapshot-pending";}if(old!==null&&primaryValid){var newest=old;if(backupValid){try{var p=JSON.parse(old),b=JSON.parse(oldBackup);if((p.savedAt===b.savedAt&&old!==oldBackup)||(p.snapshotId&&b.snapshotId&&p.snapshotId===b.snapshotId&&old!==oldBackup))return "snapshot-conflict";newest=(b.savedAt>p.savedAt)?oldBackup:old;}catch(parseError){return "integrity-error";}}try{localStorage.setItem(backup,newest);if(localStorage.getItem(backup)!==newest)return "backup-verification-failed";}catch(backupError){return "backup-verification-failed";}}else if(old===null&&oldBackup===null){}var previousPrimary=old;try{var markerKey="__bibipet_sync_restore_complete";try{localStorage.removeItem(markerKey);if(localStorage.getItem(markerKey)!==null)return "completion-marker-clear-failed";}catch(markerError){return "completion-marker-clear-failed";}var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));var fields=es.map(function(e,i){var t=(e.type||"").toLowerCase();if(t==="password"||t==="file")return null;return {i:i,tag:e.tagName,type:t,id:e.id||"",name:e.name||"",value:e.tagName==="SELECT"&&e.multiple?Array.from(e.selectedOptions).map(function(o){return o.value;}):(("value" in e)?e.value:null),checked:("checked" in e)?e.checked:null,html:e.isContentEditable?e.innerHTML:null};});var snapshot=JSON.stringify({schema:1,snapshotId:(function(){try{return "snap-"+crypto.randomUUID();}catch(e){return "snap-"+Date.now()+"-"+Math.random().toString(36).slice(2);}})(),fields:fields,x:window.scrollX,y:window.scrollY,savedAt:Date.now()});if(!valid(snapshot))return "save-error";localStorage.setItem(key,snapshot);if(localStorage.getItem(key)!==snapshot)throw new Error("snapshot verification failed");return "saved";}catch(e){try{if(typeof previousPrimary!=="undefined"&&previousPrimary!==null){localStorage.setItem(key,previousPrimary);if(localStorage.getItem(key)!==previousPrimary)return "save-rollback-failed";}else if(localStorage.getItem(key)!==null){localStorage.removeItem(key);if(localStorage.getItem(key)!==null)return "save-rollback-failed";}}catch(rollbackError){return "save-rollback-failed";}return "save-error";}})();"""
@@ -86,10 +88,21 @@ private class BibipetNativeBridge(context: Context) {
     private val appContext = context.applicationContext
     private val ir = appContext.getSystemService(Context.CONSUMER_IR_SERVICE) as? ConsumerIrManager
 
-    @JavascriptInterface
     fun irAvailable(): Boolean = ir?.hasIrEmitter() == true
 
-    @JavascriptInterface
+    fun handleMessage(rawMessage: String?): String {
+        val request = try {
+            if (rawMessage.isNullOrBlank() || rawMessage.length > 4096) JSONObject() else JSONObject(rawMessage)
+        } catch (_: Exception) { JSONObject() }
+        val id = request.optString("id").takeIf { it.length in 1..128 }.orEmpty()
+        val result: Any = when (request.optString("action")) {
+            "irAvailable" -> irAvailable()
+            "send" -> send(request.optString("device"), request.optString("brand"), request.optString("key"))
+            else -> "తెలియని IR అభ్యర్థన."
+        }
+        return JSONObject().put("id", id).put("result", result).toString()
+    }
+
     fun send(device: String, brand: String, key: String): String {
         if (ir?.hasIrEmitter() != true) return "ఈ ఫోన్‌లో Android IR transmitter అందుబాటులో లేదు."
         if (!device.equals("tv", true) || !brand.contains("skyworth", true)) {
@@ -287,7 +300,25 @@ fun BibipetHistoryApp() {
                     settings.setSupportMultipleWindows(false)
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     settings.cacheMode = WebSettings.LOAD_DEFAULT
-                    addJavascriptInterface(BibipetNativeBridge(context), "BibipetNative")
+                    val nativeBridge = BibipetNativeBridge(context)
+                    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                        WebViewCompat.addWebMessageListener(
+                            this,
+                            "BibipetNative",
+                            setOf(BIBIPET_ORIGIN)
+                        ) { _, message, sourceOrigin, isMainFrame, replyProxy ->
+                            if (shouldAcceptNativeBridgeMessage(
+                                    isMainFrame,
+                                    sourceOrigin.toString(),
+                                    BIBIPET_WEBSITE_URL
+                                )
+                            ) {
+                                replyProxy.postMessage(nativeBridge.handleMessage(message.data))
+                            }
+                        }
+                    } else {
+                        status = "ఈ Android System WebView‌లో భద్రమైన Native bridge అందుబాటులో లేదు. IR Remote‌ను సురక్షితంగా ప్రారంభించలేం."
+                    }
                     webViewClient = object : WebViewClient() {
                         private var restoreRunId = 0
 
