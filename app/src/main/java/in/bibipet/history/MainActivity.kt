@@ -128,6 +128,8 @@ fun BibipetHistoryApp() {
     val context = LocalContext.current
     var status by remember { mutableStateOf("వెబ్‌సైట్‌తో కనెక్ట్ అవుతోంది…") }
     var latestVersion by remember { mutableStateOf("తెలియదు") }
+    var installedVersion by remember { mutableStateOf(context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getString("loaded_site_version", "").orEmpty()) }
+    var pendingApply by remember { mutableStateOf(false) }
     var lastSyncTime by remember { mutableStateOf("ఇంకా లేదు") }
     var syncBusy by remember { mutableStateOf(false) }
     var updateReady by remember { mutableStateOf(false) }
@@ -145,8 +147,14 @@ fun BibipetHistoryApp() {
                 }
             }
             latestVersion = result.ifBlank { "తెలియదు" }
+            if (installedVersion.isBlank() && result.isNotBlank()) {
+                installedVersion = result
+                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", result).apply()
+            } else {
+                updateReady = result.isNotBlank() && result != installedVersion
+            }
             lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-            status = "తాజా వెర్షన్ చెక్ పూర్తయింది"
+            status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Sync నొక్కి నిర్ధారించండి." else "తాజా వెర్షన్ చెక్ పూర్తయింది"
         } catch (e: Exception) {
             status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
         }
@@ -172,6 +180,7 @@ fun BibipetHistoryApp() {
                     w.evaluateJavascript("window.scrollY") { y ->
                         savedScroll = y?.toDoubleOrNull()?.toInt() ?: 0
                         savedUrl = w.url ?: BIBIPET_WEBSITE_URL
+                        pendingApply = true
                         w.reload()
                     }
                 }) { Text("Apply") }
@@ -192,6 +201,13 @@ fun BibipetHistoryApp() {
                     addJavascriptInterface(BibipetNativeBridge(context), "BibipetNative")
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, url: String) {
+                            if (url == savedUrl && pendingApply) {
+                                installedVersion = latestVersion
+                                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
+                                updateReady = false
+                                pendingApply = false
+                                status = "వెబ్‌సైట్ తాజా వెర్షన్‌కు నవీకరించబడింది."
+                            }
                             if (savedScroll > 0 && url == savedUrl) {
                                 view.evaluateJavascript("window.scrollTo(0,$savedScroll)", null)
                             }
@@ -221,7 +237,7 @@ fun BibipetHistoryApp() {
                         JSONObject(response.body?.string().orEmpty()).optString("version")
                     }
                 }
-                updateReady = result.isNotBlank() && result != latestVersion
+                updateReady = result.isNotBlank() && result != installedVersion
                 latestVersion = result.ifBlank { latestVersion }
                 lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
                 status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Apply నొక్కితే పేజీ తాజా అవుతుంది." else "మీరు తాజా వెర్షన్‌లో ఉన్నారు."
