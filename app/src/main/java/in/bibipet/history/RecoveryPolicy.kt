@@ -25,6 +25,13 @@ internal fun isOfficialHttpsOrigin(candidateUrl: String?, officialUrl: String): 
     } catch (_: Exception) { false }
 }
 
+/** Accept native bridge messages only from the trusted top-level document. */
+internal fun shouldAcceptNativeBridgeMessage(
+    isMainFrame: Boolean,
+    sourceOrigin: String?,
+    officialUrl: String
+): Boolean = isMainFrame && isOfficialHttpsOrigin(sourceOrigin, officialUrl)
+
 /** Redirect-safe recovery matching: same trusted HTTPS origin and normalized path. */
 internal fun isSameOfficialRestorePage(first: String?, second: String?, officialUrl: String): Boolean {
     if (!isOfficialHttpsOrigin(first, officialUrl) ||
