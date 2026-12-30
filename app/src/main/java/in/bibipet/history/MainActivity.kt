@@ -256,14 +256,14 @@ fun BibipetHistoryApp() {
 
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                             super.onPageStarted(view, url, favicon)
-                            if (!sameRestorePage(url, savedUrl)) {
-                                restoreRunId++
-                                restoreInProgress = false
-                            }
+                            // Every navigation invalidates callbacks and delayed retries from the prior page load,
+                            // even when the destination has the same normalized path.
+                            restoreRunId++
+                            restoreInProgress = false
                         }
 
                         override fun onPageFinished(view: WebView, url: String) {
-                            if (sameRestorePage(url, savedUrl) && !restoreInProgress && (pendingApply || context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false))) {
+                            if (sameRestorePage(url, savedUrl) && sameRestorePage(view.url, url) && !restoreInProgress && (pendingApply || context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false))) {
                                 savedUrl = url
                                 restoreInProgress = true
                                 val activeRestoreRun = ++restoreRunId
@@ -289,6 +289,9 @@ fun BibipetHistoryApp() {
                                                 }
                                                 syncPrefs.edit().remove("sync_restore_pending").remove("sync_restore_url").remove("sync_restore_target_version").apply()
                                                 status = if (restoreStatus == "restored") "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి." else "మునుపటి Restore పూర్తయినట్లు భద్రపరిచిన నిర్ధారణ లభించింది; Pending Sync స్థితిని సరిచేశాం."
+                                            } else if (restoreStatus == "snapshot-conflict") {
+                                                updateReady = true
+                                                status = "Primary, Backup Snapshot‌ల మధ్య Conflict ఉంది. ఏ కాపీని తొలగించలేదు; Pending Recovery అలాగే ఉంచాం. పరిశీలించి మళ్లీ ప్రయత్నించండి."
                                             } else if (restoreStatus == "no-snapshot-unverified") {
                                                 updateReady = true
                                                 status = "Pending Recovery ఉంది కానీ Snapshot లేదా Restore పూర్తి నిర్ధారణ లేదు. Pending స్థితిని తొలగించలేదు; వివరాలు భద్రంగా ఉంచాం."
