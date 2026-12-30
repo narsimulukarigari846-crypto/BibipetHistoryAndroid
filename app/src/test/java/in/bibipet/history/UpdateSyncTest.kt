@@ -99,6 +99,15 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun doesNotTreatEncodedPathSeparatorsAsRealSeparators() {
+        assertEquals(false, isSameOfficialRestorePage(
+            "https://bibipet-history-live-free.onrender.com/forms%2Fadmin",
+            "https://bibipet-history-live-free.onrender.com/forms/admin",
+            "https://bibipet-history-live-free.onrender.com/"
+        ))
+    }
+
+    @Test
     fun rejectsUntrustedRestoreUrls() {
         assertEquals(false, isSameOfficialRestorePage(
             "http://bibipet-history-live-free.onrender.com/forms",
