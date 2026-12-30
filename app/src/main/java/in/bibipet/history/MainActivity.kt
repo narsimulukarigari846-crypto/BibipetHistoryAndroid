@@ -179,8 +179,23 @@ fun BibipetHistoryApp() {
             }) { Text(if (syncBusy) "Checking…" else "Sync") }
             if (updateReady) {
                 TextButton(onClick = {
-                    restoreInProgress = false
                     val w = webViewRef ?: return@TextButton
+                    val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
+                    if (syncPrefs.getBoolean("sync_restore_pending", false)) {
+                        pendingApply = true
+                        restoreInProgress = false
+                        status = "మునుపటి Recovery ఇంకా Pending‌లో ఉంది. పాత Snapshot‌ను అలాగే ఉంచి Restore‌ను మళ్లీ ప్రారంభిస్తున్నాం…"
+                        val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
+                        val parsedRecoveryUrl = Uri.parse(recoveryUrl)
+                        if (parsedRecoveryUrl.scheme == "https" && parsedRecoveryUrl.host == Uri.parse(BIBIPET_WEBSITE_URL).host) {
+                            savedUrl = recoveryUrl
+                            w.loadUrl(recoveryUrl)
+                        } else {
+                            status = "Pending Snapshot భద్రంగా ఉంది; Recovery URL చెల్లుబాటు కాలేదు. Snapshot‌ను మార్చలేదు."
+                        }
+                        return@TextButton
+                    }
+                    restoreInProgress = false
                     val currentPageUrl = w.url ?: BIBIPET_WEBSITE_URL
                     val parsedPageUrl = Uri.parse(currentPageUrl)
                     val expectedHost = Uri.parse(BIBIPET_WEBSITE_URL).host
@@ -191,8 +206,14 @@ fun BibipetHistoryApp() {
                     savedUrl = currentPageUrl
                     w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
                         if (saveResult == "\"saved\"") {
+                            if (syncPrefs.getBoolean("sync_restore_pending", false)) {
+                                pendingApply = true
+                                restoreInProgress = false
+                                status = "ఇప్పటికే ఉన్న Pending Snapshot‌ను మార్చలేదు. దానినే Restore చేయడానికి మళ్లీ ప్రయత్నించండి."
+                                return@evaluateJavascript
+                            }
                             pendingApply = true
-                            context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit()
+                            syncPrefs.edit()
                                 .putString("sync_restore_url", savedUrl)
                                 .putString("sync_restore_target_version", latestVersion)
                                 .putBoolean("sync_restore_pending", true)
