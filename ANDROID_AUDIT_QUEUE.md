@@ -153,7 +153,7 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 24. **CI workflow completeness, coverage and reproducibility** — inventory updated through CI #146 (currently in progress at the time of this check); substantial coverage gaps remain release-blocking.
     - GitHub Actions REST API checked on 2026-12-31: **130 run records** currently exist, covering run numbers #11–#146. Latest run **#146 is In Progress**, run ID **52853602698**, commit **c8b8da6ad04ca4d67cf64e3f222465554c5cc3da**. URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52853602698. Previous run **#145 Success**, run ID **52853268073**, commit **5bc6cb27a93007890c8bcf6f3921d5289e42795c**.
     - #145 job inspected: all steps Success — Checkout, Java 17, Android SDK setup/package install, Gradle 8.9, official icon fetch, `gradle testDebugUnitTest`, `gradle assembleDebug`, and private 7-day CI APK artifact upload. This is CI validation only, not physical-device or production-signed release validation.
-    - Of 130 API records, **111 Success, 18 Failure and 1 In Progress**; no cancelled or queued runs were present in the returned inventory. Historical failures: #75, #76, #87–#97, #108, #111, #112, #114 and #122. Keep failure history intact; later successes do not erase original failures.
+    - Of 132 API records, **113 Success and 18 Failure**; no in-progress, queued, cancelled or other statuses remained at the time of this update. Historical failures: #75, #76, #87–#97, #108, #111, #112, #114 and #122. Keep failure history intact; later successes do not erase original failures.
     - Run numbers absent from the current API inventory (1–145): **#1–#10, #13, #14, #24, #26, #30 and #47** (16 missing records). These are absent from the API response; deletion is only one possible explanation and cannot be proven from this inventory alone. Do not mark them as failed or successful.
     - Exactly one workflow file exists: `.github/workflows/main.yml`. It triggers on pushes to `main` with selected path filters and manual dispatch only; no `pull_request`, scheduled, tag/release or reusable workflow trigger is configured. Path filters include `app/**`, `gradle/**`, root `*.gradle.kts`, `gradle.properties`, this workflow and this queue.
     - Missing CI checks: Android Lint; Kotlin/static analysis; dependency vulnerability and license scan; dependency lock/SBOM; instrumentation or emulator UI tests; merged-manifest assertions; release variant and signing verification; APK checksum/signature provenance; test report retention; automated website/API parity check; PR validation.
@@ -169,3 +169,13 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - Required: inspect repository rulesets/branch protection; add PR validation with safe read-only permissions; define required status checks and merge policy; test path-filter behavior with representative changes; ensure manual dispatch runs against the intended ref and cannot publish a public APK.
     - Use only free GitHub features and existing runners; do not enable paid products or billing.
     - Status: **Release-blocking / repository-settings verification required**. Do not claim branch protection is absent until settings are actually inspected.
+
+
+### CI #146 and #147 verification (2026-12-31)
+- **#146 Success** — run ID `52853602698`, commit `c8b8da6ad04ca4d67cf64f3e222465554c5cc3da`.
+- **#147 Success** — run ID `52853776698`, commit `408001054d9f9a654850edd8ef309eb9bdef8c2d`.
+- Both runs were independently inspected through the GitHub Actions API. The `build-and-test` job completed successfully in each.
+- In both runs, Java 17 setup, Android SDK setup, Gradle setup, official app icon fetch, `gradle testDebugUnitTest`, `gradle assembleDebug`, private CI APK artifact upload, and all post-job cleanup steps completed successfully.
+- #146 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52853602698
+- #147 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52853776698
+- These results establish CI/build/test success only; they do not establish physical-device, release-signing, Play Store or production acceptance.
