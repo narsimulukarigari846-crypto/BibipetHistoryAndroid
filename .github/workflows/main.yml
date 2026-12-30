@@ -10,6 +10,12 @@ on:
       - "gradle.properties"
       - ".github/workflows/main.yml"
   workflow_dispatch:
+    inputs:
+      publish_final:
+        description: "Publish only after all app checks are complete"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -41,7 +47,8 @@ jobs:
       - name: Build installable APK
         run: gradle assembleDebug
 
-      - name: Publish public APK download
+      - name: Publish public APK download (final builds only)
+        if: contains(github.event.head_commit.message, '[final-apk]') || (github.event_name == 'workflow_dispatch' && inputs.publish_final == true)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
