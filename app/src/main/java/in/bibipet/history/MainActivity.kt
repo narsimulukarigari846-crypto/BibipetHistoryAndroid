@@ -84,6 +84,7 @@ fun BibipetHistoryApp() {
     val context = LocalContext.current
     var status by remember { mutableStateOf("వెబ్‌సైట్‌తో కనెక్ట్ అవుతోంది…") }
     var latestVersion by remember { mutableStateOf("తెలియదు") }
+    var lastSyncTime by remember { mutableStateOf("ఇంకా లేదు") }
     var syncBusy by remember { mutableStateOf(false) }
     var updateReady by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -100,6 +101,7 @@ fun BibipetHistoryApp() {
                 }
             }
             latestVersion = result.ifBlank { "తెలియదు" }
+            lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
             status = "తాజా వెర్షన్ చెక్ పూర్తయింది"
         } catch (e: Exception) {
             status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
@@ -114,7 +116,7 @@ fun BibipetHistoryApp() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            Text("Sync: $latestVersion", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Column(Modifier.weight(1f)) { Text("వెర్షన్: $latestVersion", style = MaterialTheme.typography.labelMedium); Text("చివరి Sync: $lastSyncTime", style = MaterialTheme.typography.labelSmall) }
             TextButton(enabled = !syncBusy, onClick = {
                 syncBusy = true
                 status = "తాజా వెర్షన్ పరిశీలిస్తోంది…"
@@ -172,6 +174,7 @@ fun BibipetHistoryApp() {
                 }
                 updateReady = result.isNotBlank() && result != latestVersion
                 latestVersion = result.ifBlank { latestVersion }
+                lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
                 status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Apply నొక్కితే పేజీ తాజా అవుతుంది." else "మీరు తాజా వెర్షన్‌లో ఉన్నారు."
             } catch (e: Exception) {
                 status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
