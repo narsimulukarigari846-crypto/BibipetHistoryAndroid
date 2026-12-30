@@ -32,7 +32,7 @@ internal fun parseSiteVersion(responseBody: String?): String? {
     if (responseBody.isNullOrBlank()) return null
     return try {
         val value = org.json.JSONObject(responseBody).opt("version") as? String
-        value?.takeIf { it.isNotBlank() }
+        value?.trim()?.takeIf { it.isNotEmpty() }
     } catch (_: Exception) {
         null
     }
