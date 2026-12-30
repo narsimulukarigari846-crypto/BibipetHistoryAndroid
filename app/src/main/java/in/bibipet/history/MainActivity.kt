@@ -138,7 +138,7 @@ fun BibipetHistoryApp() {
     var syncBusy by remember { mutableStateOf(false) }
     var updateReady by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var savedUrl by remember { mutableStateOf(BIBIPET_WEBSITE_URL) }
+    var savedUrl by remember { mutableStateOf(context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getString("sync_restore_url", BIBIPET_WEBSITE_URL) ?: BIBIPET_WEBSITE_URL) }
 
     LaunchedEffect(Unit) {
         try {
@@ -180,6 +180,7 @@ fun BibipetHistoryApp() {
                 TextButton(onClick = {
                     val w = webViewRef ?: return@TextButton
                     savedUrl = w.url ?: BIBIPET_WEBSITE_URL
+                    context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("sync_restore_url", savedUrl).apply()
                     w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
                         if (saveResult == "\"saved\"") {
                             pendingApply = true
@@ -223,7 +224,7 @@ fun BibipetHistoryApp() {
                                                 installedVersion = latestVersion
                                                 context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
                                                 updateReady = false
-                                                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().remove("sync_restore_pending").apply()
+                                                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().remove("sync_restore_pending").remove("sync_restore_url").apply()
                                                 status = "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి."
                                             } else if (restoreStatus == "partial") {
                                                 updateReady = true
