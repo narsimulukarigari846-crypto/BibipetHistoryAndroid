@@ -54,3 +54,84 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Inspect every failure and fix it before treating a later commit as validated.
 - A green CI run validates only the jobs actually executed; it does not prove physical-device behavior.
 - Keep the final APK unpublished until all release-blocking checks are complete and the user approves release.
+
+
+## Additional comprehensive audit queue
+
+10. **Android manifest and permission minimization**
+    - Inventory every requested permission and exported component; remove anything unnecessary.
+    - Check intent filters, android:exported, backup flags, cleartext traffic policy, network security config and app-link verification.
+    - Verify FileProvider authorities, path scope and temporary URI grants; never expose broad filesystem paths.
+
+11. **Data privacy and local storage**
+    - Identify all personal/form data stored locally, its retention period and deletion behavior.
+    - Ensure passwords, authentication tokens and sensitive fields are not captured in snapshots, logs or analytics.
+    - Review Android backup/restore behavior so private recovery data is not unexpectedly copied or lost.
+    - Verify logout/account switching does not leak one user's form state into another session.
+
+12. **Web content trust and browser hardening**
+    - Review JavaScript enablement, DOM storage, mixed content, file access, content access, universal file access, Safe Browsing and popup/window settings.
+    - Ensure external links open safely and cannot silently downgrade HTTPS.
+    - Check redirect chains and subresource behavior; origin allowlisting must be exact and tested.
+    - Validate TLS failures, certificate changes and captive-portal/network interception behavior.
+
+13. **File chooser, camera and downloads**
+    - Test cancel, repeated chooser launches, lifecycle interruption, permission denial and callback cleanup.
+    - Validate MIME types, multiple selection, large files, URI readability and temporary file cleanup.
+    - Audit downloads for untrusted file types and safe destination handling.
+
+14. **App lifecycle, memory and performance**
+    - Check Activity recreation, background/foreground transitions, process death, WebView disposal and callback/listener cleanup.
+    - Look for leaks, duplicate workers, runaway retries, unbounded queues and large snapshot memory use.
+    - Check startup time, WebView load behavior, scrolling and low-memory handling.
+
+15. **Accessibility, localization and UI states**
+    - Verify Telugu and English text, font scaling, TalkBack labels, touch target sizes, contrast and keyboard navigation.
+    - Ensure loading, offline, retrying, pending recovery, conflict and failure states are understandable and actionable.
+    - Check narrow screens, landscape, display cutouts and system font-size changes.
+
+16. **Compatibility matrix**
+    - Establish minimum/target SDK and test the supported Android API range, including older WebView versions.
+    - Verify behavior when Android System WebView or Chrome is disabled/outdated.
+    - Check device rotation, low storage, battery restrictions and background execution limits.
+
+17. **Dependency and build supply-chain audit**
+    - Review direct/transitive dependencies, versions, repositories, licenses and known vulnerabilities.
+    - Check Gradle wrapper distribution integrity, plugin versions, reproducible build inputs and locked dependency resolution where practical.
+    - Ensure CI secrets are not printed, packaged or exposed to pull-request builds.
+
+18. **Automated test quality**
+    - Add regression tests for every discovered bug and security boundary.
+    - Separate unit, instrumentation and end-to-end coverage; make CI report each category clearly.
+    - Add static analysis/lint and dependency checks where they can run on the free CI setup.
+    - Verify tests fail when the relevant behavior is deliberately broken (avoid tests that only assert implementation details).
+
+19. **Crash, diagnostics and observability**
+    - Ensure errors are actionable without exposing personal data, tokens, URLs with sensitive query values or form contents.
+    - Provide a safe way to capture diagnostic details for user-reported failures.
+    - Verify diagnostic collection is opt-in or appropriately disclosed; do not add paid monitoring.
+
+20. **Remote-control / IR feature audit**
+    - Verify supported device/brand claims match actual implemented code profiles.
+    - Ensure unsupported devices receive a clear limitation message and no false success.
+    - Test the native bridge boundary and actual IR hardware output on a compatible physical device; CI cannot validate emitted infrared signals.
+
+21. **Website endpoint and cache correctness**
+    - Verify version endpoint response schema, content type, cache headers, HTTPS, error responses and behavior during deployment.
+    - Confirm app does not interpret stale, malformed or partial responses as a newer installed version.
+    - Test website deployment during an in-progress recovery without losing the user's saved state.
+
+22. **Release governance and rollback**
+    - Define release versioning, changelog, artifact checksum, signing-key handling and rollback procedure.
+    - Verify the previous stable APK remains identifiable and recoverable.
+    - Publish only from the audited commit after explicit user approval; do not expose signing secrets.
+
+23. **Final end-to-end acceptance**
+    - Run a clean-install and upgrade test, complete recovery test, background/manual sync test and offline/resume test.
+    - Verify all CI jobs and APK artifact metadata against the exact release commit.
+    - Maintain a clear list of passed, failed, blocked and device-only checks; do not label blocked checks as passed.
+
+## Additional queue rules
+
+- Record any test that cannot run in CI as blocked/device-required, not passed.
+- Do not introduce paid services, deployment tiers or usage charges without explicit approval.
