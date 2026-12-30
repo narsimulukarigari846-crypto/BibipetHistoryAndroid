@@ -1,0 +1,286 @@
+package `in`.bibipet.history
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import java.io.File
+import android.hardware.ConsumerIrManager
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+
+private const val BIBIPET_WEBSITE_URL = "https://bibipet-history-live-free.onrender.com/"
+private const val VERSION_URL = "https://aqvnqdziuojbsczthtnn.supabase.co/functions/v1/bibipet-visitor-api?mode=version"
+
+private const val SAVE_PAGE_STATE_JS = """(function(){var key="__bibipet_sync_snapshot",backup="__bibipet_sync_snapshot_backup";var old=null;try{var previous=localStorage.getItem(key);if(previous){var parsed=JSON.parse(previous);if(parsed&&Array.isArray(parsed.fields))old=previous;}}catch(e){}try{var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));var fields=es.map(function(e,i){var t=(e.type||"").toLowerCase();if(t==="password"||t==="file")return null;return {i:i,tag:e.tagName,type:t,id:e.id||"",name:e.name||"",value:e.tagName==="SELECT"&&e.multiple?Array.from(e.selectedOptions).map(function(o){return o.value;}):(("value" in e)?e.value:null),checked:("checked" in e)?e.checked:null,html:e.isContentEditable?e.innerHTML:null};});var snapshot=JSON.stringify({schema:1,fields:fields,x:window.scrollX,y:window.scrollY,savedAt:Date.now()});if(old!==null)localStorage.setItem(backup,old);localStorage.setItem(key,snapshot);if(localStorage.getItem(key)!==snapshot)throw new Error("snapshot verification failed");return "saved";}catch(e){try{if(old!==null)localStorage.setItem(key,old);else localStorage.removeItem(key);}catch(ignore){}return "save-error";}})();"""
+
+private const val RESTORE_PAGE_STATE_JS = """(function(){try{var key="__bibipet_sync_snapshot",backup="__bibipet_sync_snapshot_backup",raw=localStorage.getItem(key),s=null;try{if(raw)s=JSON.parse(raw);if(!s||!Array.isArray(s.fields))throw new Error("invalid primary snapshot");}catch(primaryError){raw=localStorage.getItem(backup);if(!raw)return {status:"no-snapshot",missing:0,restored:0};s=JSON.parse(raw);if(!s||s.schema!==1||!Array.isArray(s.fields)||typeof s.savedAt!=="number")return {status:"restore-error",missing:0,restored:0};}if(s.schema!==1||!Array.isArray(s.fields)||typeof s.savedAt!=="number")return {status:"restore-error",missing:0,restored:0};var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));var missing=0,restored=0;(s.fields||[]).forEach(function(f){if(!f)return;var e=null;if(f.id)e=es.find(function(x){return x.id===f.id&&x.tagName===f.tag;});if(!e&&f.name)e=es.find(function(x){return x.name===f.name&&x.tagName===f.tag&&((f.type!=="radio"&&f.type!=="checkbox")||(x.type===f.type&&x.value===f.value));});if(!e&&!f.id&&!f.name)e=es[f.i];if(!e){missing++;return;}var fieldPending=false;if(f.html!==null&&e.isContentEditable){e.innerHTML=f.html;}else if(e.tagName==="SELECT"&&e.multiple&&Array.isArray(f.value)){var wanted=f.value;Array.from(e.options).forEach(function(o){o.selected=wanted.indexOf(o.value)!==-1;});if(wanted.some(function(v){return !Array.from(e.options).some(function(o){return o.value===v;});}))fieldPending=true;}else{if(f.value!==null&&"value" in e){if(e.tagName==="SELECT"&&!Array.from(e.options).some(function(o){return o.value===String(f.value);}))fieldPending=true;var p=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:e.tagName==="SELECT"?HTMLSelectElement.prototype:HTMLInputElement.prototype;var d=Object.getOwnPropertyDescriptor(p,"value");if(d&&d.set)d.set.call(e,f.value);else e.value=f.value;}if(f.checked!==null&&"checked" in e){var c=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"checked");if(c&&c.set)c.set.call(e,f.checked);else e.checked=f.checked;}}e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));restored++;if(fieldPending)missing++;});window.scrollTo(s.x||0,s.y||0);if(missing===0){try{localStorage.removeItem(key);localStorage.removeItem(backup);if(localStorage.getItem(key)!==null||localStorage.getItem(backup)!==null)return {status:"cleanup-pending",missing:0,restored:restored};}catch(cleanupError){return {status:"cleanup-pending",missing:0,restored:restored};}}return {status:missing===0?"restored":"partial",missing:missing,restored:restored};}catch(e){return {status:"restore-error",missing:0,restored:0};}})();"""
+
+class MainActivity : ComponentActivity() {
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraUri: Uri? = null
+    private val photoPickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
+        val callback = pendingFileCallback
+        pendingFileCallback = null
+        val selected = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.clipData?.let { clip -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri } }
+                ?: result.data?.data?.let { arrayOf(it) } ?: pendingCameraUri?.let { arrayOf(it) }
+        } else null
+        callback?.onReceiveValue(selected)
+        pendingCameraUri = null
+    }
+    fun openPhotoChooser(callback: ValueCallback<Array<Uri>>): Boolean {
+        pendingFileCallback?.onReceiveValue(null)
+        pendingFileCallback = callback
+        return try {
+            val imagesDir = File(cacheDir, "images").apply { mkdirs() }
+            val photoFile = File.createTempFile("bibipet-camera-", ".jpg", imagesDir)
+            val cameraUri = FileProvider.getUriForFile(this, "in.bibipet.history.fileprovider", photoFile)
+            pendingCameraUri = cameraUri
+            val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            val chooser = Intent.createChooser(galleryIntent, "ఫోటో ఎంచుకోండి లేదా కెమెరాతో తీయండి")
+            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
+            photoPickerLauncher.launch(chooser)
+            true
+        } catch (_: Exception) {
+            pendingFileCallback = null; pendingCameraUri = null; callback.onReceiveValue(null); false
+        }
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        scheduleUpdateSync(applicationContext)
+        setContent { BibipetHistoryApp() }
+    }
+}
+
+private class BibipetNativeBridge(context: Context) {
+    private val appContext = context.applicationContext
+    private val ir = appContext.getSystemService(Context.CONSUMER_IR_SERVICE) as? ConsumerIrManager
+
+    @JavascriptInterface
+    fun irAvailable(): Boolean = ir?.hasIrEmitter() == true
+
+    @JavascriptInterface
+    fun send(device: String, brand: String, key: String): String {
+        if (ir?.hasIrEmitter() != true) return "ఈ ఫోన్‌లో Android IR transmitter అందుబాటులో లేదు."
+        if (!device.equals("tv", true) || !brand.contains("skyworth", true)) {
+            return "ఈ పరికరం/బ్రాండ్ కోసం ధృవీకరించిన IR profile ఇంకా అందుబాటులో లేదు."
+        }
+        val command = when (key.uppercase()) {
+            "POWER" -> 0x0C
+            "MUTE" -> 0x0D
+            "VOL_UP" -> 0x14
+            "VOL_DOWN" -> 0x15
+            else -> return "ఈ Skyworth profile‌లో ఈ బటన్‌కు ధృవీకరించిన కోడ్ లేదు."
+        }
+        return try {
+            ir.transmit(38000, samsung32(0x0E, command))
+            "IR సిగ్నల్ పంపబడింది. పరికరంలో స్పందన ఉందా పరీక్షించండి."
+        } catch (e: Exception) {
+            "IR పంపడంలో లోపం: ${e.message ?: "తెలియని లోపం"}"
+        }
+    }
+
+    private fun samsung32(address: Int, command: Int): IntArray {
+        val bits = (address and 0xFF) or
+            ((address xor 0xFF and 0xFF) shl 8) or
+            ((command and 0xFF) shl 16) or
+            ((command xor 0xFF and 0xFF) shl 24)
+        val out = ArrayList<Int>(68)
+        out.add(4500); out.add(4500)
+        for (i in 0 until 32) {
+            out.add(560)
+            out.add(if (((bits ushr i) and 1) == 1) 1690 else 560)
+        }
+        out.add(560)
+        return out.toIntArray()
+    }
+}
+
+@Composable
+fun BibipetHistoryApp() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf("వెబ్‌సైట్‌తో కనెక్ట్ అవుతోంది…") }
+    var latestVersion by remember { mutableStateOf("తెలియదు") }
+    var installedVersion by remember { mutableStateOf(context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getString("loaded_site_version", "").orEmpty()) }
+    var pendingApply by remember { mutableStateOf(false) }
+    var restoreInProgress by remember { mutableStateOf(false) }
+    var lastSyncTime by remember { mutableStateOf("ఇంకా లేదు") }
+    var syncBusy by remember { mutableStateOf(false) }
+    var updateReady by remember { mutableStateOf(false) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var savedUrl by remember { mutableStateOf(context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getString("sync_restore_url", BIBIPET_WEBSITE_URL) ?: BIBIPET_WEBSITE_URL) }
+
+    LaunchedEffect(Unit) {
+        try {
+            val result = withContext(Dispatchers.IO) {
+                OkHttpClient().newCall(Request.Builder().url(VERSION_URL)
+                    .header("Cache-Control", "no-cache").build()).execute().use { response ->
+                    if (!response.isSuccessful) error("HTTP ${response.code}")
+                    JSONObject(response.body?.string().orEmpty()).optString("version")
+                }
+            }
+            latestVersion = result.ifBlank { "తెలియదు" }
+            if (installedVersion.isBlank() && result.isNotBlank()) {
+                installedVersion = result
+                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", result).apply()
+            } else {
+                updateReady = result.isNotBlank() && result != installedVersion
+            }
+            lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+            status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Sync నొక్కి నిర్ధారించండి." else "తాజా వెర్షన్ చెక్ పూర్తయింది"
+        } catch (e: Exception) {
+            status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
+        }
+    }
+
+    BackHandler(enabled = webViewRef?.canGoBack() == true) { webViewRef?.goBack() }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) { Text("వెర్షన్: $latestVersion", style = MaterialTheme.typography.labelMedium); Text("చివరి Sync: $lastSyncTime", style = MaterialTheme.typography.labelSmall) }
+            TextButton(enabled = !syncBusy, onClick = {
+                syncBusy = true
+                status = "తాజా వెర్షన్ పరిశీలిస్తోంది…"
+            }) { Text(if (syncBusy) "Checking…" else "Sync") }
+            if (updateReady) {
+                TextButton(onClick = {
+                    restoreInProgress = false
+                    val w = webViewRef ?: return@TextButton
+                    savedUrl = w.url ?: BIBIPET_WEBSITE_URL
+                    context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("sync_restore_url", savedUrl).apply()
+                    w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
+                        if (saveResult == "\"saved\"") {
+                            pendingApply = true
+                            context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putBoolean("sync_restore_pending", true).apply()
+                            status = "ఫారమ్ వివరాలు తాత్కాలికంగా భద్రపరచబడ్డాయి. తాజా పేజీ తెరుస్తోంది…"
+                            w.reload()
+                        } else {
+                            pendingApply = false
+                            status = "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
+                        }
+                    }
+                }) { Text("Apply") }
+            }
+        }
+        Text(status, modifier = Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall)
+        AndroidView(
+            factory = {
+                WebView(it).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.setSupportMultipleWindows(false)
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    addJavascriptInterface(BibipetNativeBridge(context), "BibipetNative")
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String) {
+                            if (url == savedUrl && !restoreInProgress && (pendingApply || context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false))) {
+                                restoreInProgress = true
+                                fun restoreWithRetry(attempt: Int) {
+                                    view.evaluateJavascript(RESTORE_PAGE_STATE_JS) { restoreResult ->
+                                        val result = try { JSONObject(restoreResult ?: "{}") } catch (_: Exception) { JSONObject() }
+                                        val restoreStatus = result.optString("status", "restore-error")
+                                        val missing = result.optInt("missing", 0)
+                                        if (restoreStatus != "restored" && restoreStatus != "cleanup-pending" && attempt < 6) {
+                                            val retryDelay = 500L * attempt
+                                            view.postDelayed({ restoreWithRetry(attempt + 1) }, retryDelay)
+                                        } else {
+                                            if (restoreStatus == "restored") {
+                                                installedVersion = latestVersion
+                                                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
+                                                updateReady = false
+                                                context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().remove("sync_restore_pending").remove("sync_restore_url").apply()
+                                                status = "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి."
+                                            } else if (restoreStatus == "cleanup-pending") {
+                                                updateReady = true
+                                                status = "ఫారమ్ వివరాలు తిరిగి వచ్చాయి; Snapshot cleanup నిర్ధారణ కాలేదు. Recovery స్థితి అలాగే ఉంచాం."
+                                            } else if (restoreStatus == "partial") {
+                                                updateReady = true
+                                                status = "కొత్త వెర్షన్ పేజీ తెరచింది; $missing ఫీల్డ్‌లు ఇంకా సిద్ధంగా లేవు. సేవ్ చేసిన వివరాలు అలాగే ఉన్నాయి. మళ్లీ Apply ప్రయత్నించండి."
+                                            } else {
+                                                updateReady = true
+                                                status = "పునరుద్ధరణ స్థితి ($restoreStatus) నిర్ధారించబడలేదు. సేవ్ చేసిన వివరాలు అలాగే ఉన్నాయి. మళ్లీ Apply ప్రయత్నించండి."
+                                            }
+                                            pendingApply = false
+                                            restoreInProgress = restoreStatus == "cleanup-pending"
+                                        }
+                                    }
+                                }
+                                view.postDelayed({ restoreWithRetry(1) }, 1000L)
+                            }
+                        }
+                    }
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
+                            if (filePathCallback == null) return false
+                            return (context as? MainActivity)?.openPhotoChooser(filePathCallback) ?: false
+                        }
+                    }
+                    webViewRef = this
+                    loadUrl(BIBIPET_WEBSITE_URL)
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+
+    LaunchedEffect(syncBusy) {
+        if (syncBusy) {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    OkHttpClient().newCall(Request.Builder().url(VERSION_URL)
+                        .header("Cache-Control", "no-cache").build()).execute().use { response ->
+                        if (!response.isSuccessful) error("HTTP ${response.code}")
+                        JSONObject(response.body?.string().orEmpty()).optString("version")
+                    }
+                }
+                updateReady = result.isNotBlank() && result != installedVersion
+                latestVersion = result.ifBlank { latestVersion }
+                lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+                status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Apply నొక్కితే పేజీ తాజా అవుతుంది." else "మీరు తాజా వెర్షన్‌లో ఉన్నారు."
+            } catch (e: Exception) {
+                status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
+            } finally {
+                syncBusy = false
+            }
+        }
+    }
+}
