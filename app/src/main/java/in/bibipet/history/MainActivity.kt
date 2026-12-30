@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     internal var activeWebView: WebView? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
+    private var pendingCameraFile: File? = null
     private val photoPickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
         val callback = pendingFileCallback
         pendingFileCallback = null
@@ -52,15 +53,21 @@ class MainActivity : ComponentActivity() {
             result.data?.clipData?.let { clip -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri } }
                 ?: result.data?.data?.let { arrayOf(it) } ?: pendingCameraUri?.let { arrayOf(it) }
         } else null
+        val cameraWasSelected = selected?.any { it == pendingCameraUri } == true
         callback?.onReceiveValue(selected)
+        if (!cameraWasSelected) pendingCameraFile?.delete()
         pendingCameraUri = null
+        pendingCameraFile = null
     }
     fun openPhotoChooser(callback: ValueCallback<Array<Uri>>): Boolean {
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = callback
         return try {
             val imagesDir = File(cacheDir, "images").apply { mkdirs() }
+            val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+            imagesDir.listFiles()?.filter { it.name.startsWith("bibipet-camera-") && it.lastModified() < staleBefore }?.forEach { it.delete() }
             val photoFile = File.createTempFile("bibipet-camera-", ".jpg", imagesDir)
+            pendingCameraFile = photoFile
             val cameraUri = FileProvider.getUriForFile(this, "in.bibipet.history.fileprovider", photoFile)
             pendingCameraUri = cameraUri
             val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
@@ -75,7 +82,9 @@ class MainActivity : ComponentActivity() {
             photoPickerLauncher.launch(chooser)
             true
         } catch (_: Exception) {
-            pendingFileCallback = null; pendingCameraUri = null; callback.onReceiveValue(null); false
+            pendingCameraFile?.delete()
+            pendingFileCallback = null; pendingCameraUri = null; pendingCameraFile = null
+            callback.onReceiveValue(null); false
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,6 +107,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        pendingFileCallback?.onReceiveValue(null)
+        pendingFileCallback = null
         activeWebView?.let { releaseWebView(it) }
         super.onDestroy()
     }
