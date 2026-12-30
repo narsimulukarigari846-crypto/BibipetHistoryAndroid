@@ -241,7 +241,6 @@ fun BibipetHistoryApp() {
                         restoreInProgress = false
                         status = "మునుపటి Recovery ఇంకా Pending‌లో ఉంది. పాత Snapshot‌ను అలాగే ఉంచి Restore‌ను మళ్లీ ప్రారంభిస్తున్నాం…"
                         val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
-                        val parsedRecoveryUrl = Uri.parse(recoveryUrl)
                         if (isOfficialHttpsOrigin(recoveryUrl, BIBIPET_WEBSITE_URL)) {
                             savedUrl = recoveryUrl
                             w.loadUrl(recoveryUrl)
@@ -252,8 +251,6 @@ fun BibipetHistoryApp() {
                     }
                     restoreInProgress = false
                     val currentPageUrl = w.url ?: BIBIPET_WEBSITE_URL
-                    val parsedPageUrl = Uri.parse(currentPageUrl)
-                    val expectedHost = Uri.parse(BIBIPET_WEBSITE_URL).host
                     if (!isOfficialHttpsOrigin(currentPageUrl, BIBIPET_WEBSITE_URL)) {
                         status = "భద్రత కోసం Bibipet History అధికారిక వెబ్‌సైట్ పేజీలకే Sync పరిమితం చేయబడింది."
                         return@TextButton
@@ -484,8 +481,6 @@ fun BibipetHistoryApp() {
                     val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
                     val hasPendingRestore = syncPrefs.getBoolean("sync_restore_pending", false)
                     val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
-                    val parsedRecoveryUrl = Uri.parse(recoveryUrl)
-                    val expectedHost = Uri.parse(BIBIPET_WEBSITE_URL).host
                     val safeRecoveryUrl = isOfficialHttpsOrigin(recoveryUrl, BIBIPET_WEBSITE_URL)
                     loadUrl(if (hasPendingRestore && safeRecoveryUrl) recoveryUrl else BIBIPET_WEBSITE_URL)
                 }
