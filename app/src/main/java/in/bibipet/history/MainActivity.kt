@@ -292,6 +292,17 @@ fun BibipetHistoryApp() {
                     webViewClient = object : WebViewClient() {
                         private var restoreRunId = 0
 
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: android.webkit.WebResourceRequest
+                        ): Boolean {
+                            if (!isOfficialHttpsOrigin(request.url.toString(), BIBIPET_WEBSITE_URL)) {
+                                status = "భద్రత కోసం అధికారిక Bibipet History HTTPS వెబ్‌సైట్‌కే నావిగేషన్ పరిమితం చేయబడింది."
+                                return true
+                            }
+                            return false
+                        }
+
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                             super.onPageStarted(view, url, favicon)
                             // Every navigation invalidates callbacks and delayed retries from the prior page load,
