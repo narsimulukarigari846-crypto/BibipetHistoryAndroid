@@ -90,6 +90,30 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun allowsOnlySafeExternalNavigationSchemes() {
+        assertEquals(true, isSafeExternalNavigation("https://example.com/path"))
+        assertEquals(true, isSafeExternalNavigation("http://example.com/path"))
+        assertEquals(true, isSafeExternalNavigation("mailto:help@example.com"))
+        assertEquals(true, isSafeExternalNavigation("tel:+911234567890"))
+        assertEquals(false, isSafeExternalNavigation("javascript:alert(1)"))
+        assertEquals(false, isSafeExternalNavigation("intent://example.com/#Intent;scheme=https;end"))
+        assertEquals(false, isSafeExternalNavigation("file:///etc/passwd"))
+        assertEquals(false, isSafeExternalNavigation("content://provider/item"))
+        assertEquals(false, isSafeExternalNavigation("data:text/html,hello"))
+        assertEquals(false, isSafeExternalNavigation("blob:https://example.com/id"))
+    }
+
+    @Test
+    fun rejectsUnsafeExternalHttpUrls() {
+        assertEquals(false, isSafeExternalNavigation("https://user@example.com/path"))
+        assertEquals(false, isSafeExternalNavigation("https://example.com:8443/path"))
+        assertEquals(false, isSafeExternalNavigation("http://example.com:8080/path"))
+        assertEquals(false, isSafeExternalNavigation("https:///missing-host"))
+        assertEquals(false, isSafeExternalNavigation("tel:javascript:alert(1)"))
+        assertEquals(false, isSafeExternalNavigation("mailto:help@example.com%0d%0aBcc:evil@example.com"))
+    }
+
+    @Test
     fun nativeBridgeRequiresOfficialTopLevelDocument() {
         val official = "https://bibipet-history-live-free.onrender.com/"
         assertEquals(true, shouldAcceptNativeBridgeMessage(
