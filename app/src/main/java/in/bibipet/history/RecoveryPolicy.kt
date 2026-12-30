@@ -16,10 +16,15 @@ internal fun isSameOfficialRestorePage(first: String?, second: String?, official
         val official = java.net.URI(officialUrl)
         val a = java.net.URI(first)
         val b = java.net.URI(second)
-        if (!"https".equals(a.scheme, ignoreCase = true) ||
+        if (!"https".equals(official.scheme, ignoreCase = true) ||
+            !"https".equals(a.scheme, ignoreCase = true) ||
             !"https".equals(b.scheme, ignoreCase = true) ||
+            official.host.isNullOrBlank() ||
             !official.host.equals(a.host, ignoreCase = true) ||
-            !official.host.equals(b.host, ignoreCase = true)) return false
+            !official.host.equals(b.host, ignoreCase = true) ||
+            a.rawUserInfo != null || b.rawUserInfo != null ||
+            !isDefaultHttpsPort(a.port) || !isDefaultHttpsPort(b.port)) return false
+        fun isDefaultHttpsPort(port: Int): Boolean = port == -1 || port == 443
         fun normalizedPath(uri: java.net.URI): String =
             uri.path.orEmpty().trimEnd('/').ifBlank { "/" }
         normalizedPath(a) == normalizedPath(b)
