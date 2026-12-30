@@ -24,6 +24,13 @@ class UpdateSync(
     params: WorkerParameters
 ) : CoroutineWorker(context, params) {
 
+    private fun markCheckFailed() {
+        applicationContext.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("last_check_ok", false)
+            .apply()
+    }
+
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
@@ -32,11 +39,17 @@ class UpdateSync(
                 .build()
 
             OkHttpClient().newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext Result.retry()
+                if (!response.isSuccessful) {
+                    markCheckFailed()
+                    return@withContext Result.retry()
+                }
 
                 val payload = JSONObject(response.body?.string().orEmpty())
                 val version = payload.optString("version")
-                if (version.isBlank()) return@withContext Result.retry()
+                if (version.isBlank()) {
+                    markCheckFailed()
+                    return@withContext Result.retry()
+                }
 
                 applicationContext.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
                     .edit()
@@ -48,10 +61,7 @@ class UpdateSync(
                 Result.success()
             }
         } catch (_: Exception) {
-            applicationContext.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("last_check_ok", false)
-                .apply()
+            markCheckFailed()
             Result.retry()
         }
     }
