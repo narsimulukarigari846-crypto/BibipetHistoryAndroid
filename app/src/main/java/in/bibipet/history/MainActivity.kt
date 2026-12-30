@@ -159,7 +159,7 @@ fun BibipetHistoryApp() {
                 updateReady = !versionSaved
             } else {
                 // Never mark the new site version as installed while an earlier recovery is pending.
-                updateReady = result.isNotBlank() && result != installedVersion
+                updateReady = startupRecoveryPending || (result.isNotBlank() && result != installedVersion)
             }
             lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
             status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Sync నొక్కి నిర్ధారించండి." else "తాజా వెర్షన్ చెక్ పూర్తయింది"
