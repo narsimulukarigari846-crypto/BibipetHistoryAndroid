@@ -1,9 +1,18 @@
 package `in`.bibipet.history
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import java.io.File
 import android.hardware.ConsumerIrManager
 import android.os.Bundle
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -28,6 +37,41 @@ private const val BIBIPET_WEBSITE_URL = "https://bibipet-history-live-free.onren
 private const val VERSION_URL = "https://aqvnqdziuojbsczthtnn.supabase.co/functions/v1/bibipet-visitor-api?mode=version"
 
 class MainActivity : ComponentActivity() {
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraUri: Uri? = null
+    private val photoPickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
+        val callback = pendingFileCallback
+        pendingFileCallback = null
+        val selected = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.clipData?.let { clip -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri } }
+                ?: result.data?.data?.let { arrayOf(it) } ?: pendingCameraUri?.let { arrayOf(it) }
+        } else null
+        callback?.onReceiveValue(selected)
+        pendingCameraUri = null
+    }
+    private fun openPhotoChooser(callback: ValueCallback<Array<Uri>>): Boolean {
+        pendingFileCallback?.onReceiveValue(null)
+        pendingFileCallback = callback
+        return try {
+            val imagesDir = File(cacheDir, "images").apply { mkdirs() }
+            val photoFile = File.createTempFile("bibipet-camera-", ".jpg", imagesDir)
+            val cameraUri = FileProvider.getUriForFile(this, "in.bibipet.history.fileprovider", photoFile)
+            pendingCameraUri = cameraUri
+            val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            val chooser = Intent.createChooser(galleryIntent, "ఫోటో ఎంచుకోండి లేదా కెమెరాతో తీయండి")
+            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
+            photoPickerLauncher.launch(chooser)
+            true
+        } catch (_: Exception) {
+            pendingFileCallback = null; pendingCameraUri = null; callback.onReceiveValue(null); false
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         scheduleUpdateSync(applicationContext)
@@ -153,7 +197,12 @@ fun BibipetHistoryApp() {
                             }
                         }
                     }
-                    webChromeClient = WebChromeClient()
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
+                            if (filePathCallback == null) return false
+                            return (context as? MainActivity)?.openPhotoChooser(filePathCallback) ?: false
+                        }
+                    }
                     webViewRef = this
                     loadUrl(BIBIPET_WEBSITE_URL)
                 }
