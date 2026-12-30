@@ -131,11 +131,18 @@ private class BibipetNativeBridge(context: Context) {
 fun BibipetHistoryApp() {
     val context = LocalContext.current
     var status by remember { mutableStateOf("వెబ్‌సైట్‌తో కనెక్ట్ అవుతోంది…") }
-    var latestVersion by remember { mutableStateOf("తెలియదు") }
-    var installedVersion by remember { mutableStateOf(context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getString("loaded_site_version", "").orEmpty()) }
+    val syncPrefs = remember { context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE) }
+    var latestVersion by remember { mutableStateOf(syncPrefs.getString("latest_site_version", "తెలియదు").orEmpty().ifBlank { "తెలియదు" }) }
+    var installedVersion by remember { mutableStateOf(syncPrefs.getString("loaded_site_version", "").orEmpty()) }
     var pendingApply by remember { mutableStateOf(false) }
     var restoreInProgress by remember { mutableStateOf(false) }
-    var lastSyncTime by remember { mutableStateOf("ఇంకా లేదు") }
+    var lastSyncTime by remember {
+        mutableStateOf(
+            syncPrefs.getLong("last_version_check_ms", 0L).takeIf { it > 0L }?.let {
+                java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it))
+            } ?: "ఇంకా లేదు"
+        )
+    }
     var syncBusy by remember { mutableStateOf(false) }
     var updateReady by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -166,6 +173,38 @@ fun BibipetHistoryApp() {
         } catch (e: Exception) {
             status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
         }
+    }
+
+    DisposableEffect(syncPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "latest_site_version" || key == "last_version_check_ms" || key == "last_check_ok" || key == "sync_restore_pending") {
+                val workerVersion = prefs.getString("latest_site_version", "").orEmpty()
+                val hasPendingRecovery = prefs.getBoolean("sync_restore_pending", false)
+                if (workerVersion.isNotBlank()) {
+                    latestVersion = workerVersion
+                    updateReady = hasPendingRecovery || workerVersion != installedVersion
+                } else if (hasPendingRecovery) {
+                    updateReady = true
+                }
+                val checkedAt = prefs.getLong("last_version_check_ms", 0L)
+                if (checkedAt > 0L) {
+                    lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault())
+                        .format(java.util.Date(checkedAt))
+                }
+                if (!prefs.getBoolean("last_check_ok", true) && !syncBusy && !pendingApply && !restoreInProgress) {
+                    status = "బ్యాక్‌గ్రౌండ్ Sync‌లో నెట్‌వర్క్ సమస్య వచ్చింది. మళ్లీ ప్రయత్నిస్తుంది."
+                } else if (prefs.getBoolean("last_check_ok", true) && workerVersion.isNotBlank() &&
+                    !syncBusy && !pendingApply && !restoreInProgress && !hasPendingRecovery) {
+                    status = if (workerVersion != installedVersion) {
+                        "బ్యాక్‌గ్రౌండ్‌లో కొత్త వెర్షన్ గుర్తించబడింది. Apply నొక్కి నిర్ధారించండి."
+                    } else {
+                        "బ్యాక్‌గ్రౌండ్ వెర్షన్ చెక్ పూర్తయింది."
+                    }
+                }
+            }
+        }
+        syncPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { syncPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     BackHandler(enabled = webViewRef?.canGoBack() == true) { webViewRef?.goBack() }
