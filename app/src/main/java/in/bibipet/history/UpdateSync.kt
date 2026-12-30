@@ -2,17 +2,22 @@ package `in`.bibipet.history
 
 import android.content.Context
 import androidx.work.Constraints
+import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+
+private const val VERSION_URL =
+    "https://aqvnqdziuojbsczthtnn.supabase.co/functions/v1/bibipet-visitor-api?mode=version"
+private const val SYNC_PREFS = "bibipet_sync_state"
 
 class UpdateSync(
     context: Context,
@@ -22,17 +27,31 @@ class UpdateSync(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
-                .url("https://example.com")
+                .url(VERSION_URL)
+                .header("Cache-Control", "no-cache")
                 .build()
 
             OkHttpClient().newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    Result.success()
-                } else {
-                    Result.retry()
-                }
+                if (!response.isSuccessful) return@withContext Result.retry()
+
+                val payload = JSONObject(response.body?.string().orEmpty())
+                val version = payload.optString("version")
+                if (version.isBlank()) return@withContext Result.retry()
+
+                applicationContext.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("latest_site_version", version)
+                    .putLong("last_version_check_ms", System.currentTimeMillis())
+                    .putBoolean("last_check_ok", true)
+                    .apply()
+
+                Result.success()
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
+            applicationContext.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("last_check_ok", false)
+                .apply()
             Result.retry()
         }
     }
@@ -44,14 +63,14 @@ fun scheduleUpdateSync(context: Context) {
         .build()
 
     val request = PeriodicWorkRequestBuilder<UpdateSync>(
-        24, TimeUnit.HOURS
+        12, TimeUnit.HOURS
     )
         .setConstraints(constraints)
         .build()
 
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(
         "BibipetHistoryUpdate",
-        ExistingPeriodicWorkPolicy.KEEP,
+        ExistingPeriodicWorkPolicy.UPDATE,
         request
     )
 }
