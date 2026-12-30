@@ -334,7 +334,7 @@ fun BibipetHistoryApp() {
                                             if (restoreStatus == "restored" || restoreStatus == "no-snapshot-complete") {
                                                 val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
                                                 val completedVersion = syncPrefs.getString("sync_restore_target_version", "").orEmpty().ifBlank { latestVersion }
-                                                if (completedVersion.isNotBlank() && completedVersion != "తెలియదు") {
+                                                if (shouldPersistInstalledVersion(restoreStatus, completedVersion)) {
                                                     // Commit installed version and pending-state cleanup as one durable transaction.
                                                     val completionSaved = syncPrefs.edit()
                                                         .putString("loaded_site_version", completedVersion)
