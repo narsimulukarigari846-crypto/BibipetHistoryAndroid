@@ -242,7 +242,7 @@ fun BibipetHistoryApp() {
                         status = "మునుపటి Recovery ఇంకా Pending‌లో ఉంది. పాత Snapshot‌ను అలాగే ఉంచి Restore‌ను మళ్లీ ప్రారంభిస్తున్నాం…"
                         val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
                         val parsedRecoveryUrl = Uri.parse(recoveryUrl)
-                        if (parsedRecoveryUrl.scheme == "https" && parsedRecoveryUrl.host == Uri.parse(BIBIPET_WEBSITE_URL).host) {
+                        if (isOfficialHttpsOrigin(recoveryUrl, BIBIPET_WEBSITE_URL)) {
                             savedUrl = recoveryUrl
                             w.loadUrl(recoveryUrl)
                         } else {
@@ -254,7 +254,7 @@ fun BibipetHistoryApp() {
                     val currentPageUrl = w.url ?: BIBIPET_WEBSITE_URL
                     val parsedPageUrl = Uri.parse(currentPageUrl)
                     val expectedHost = Uri.parse(BIBIPET_WEBSITE_URL).host
-                    if (parsedPageUrl.scheme != "https" || parsedPageUrl.host != expectedHost) {
+                    if (!isOfficialHttpsOrigin(currentPageUrl, BIBIPET_WEBSITE_URL)) {
                         status = "భద్రత కోసం Bibipet History అధికారిక వెబ్‌సైట్ పేజీలకే Sync పరిమితం చేయబడింది."
                         return@TextButton
                     }
@@ -385,6 +385,21 @@ fun BibipetHistoryApp() {
 
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                             super.onPageStarted(view, url, favicon)
+                            // Defense in depth for redirects or form navigations not surfaced to shouldOverrideUrlLoading.
+                            if (!isOfficialHttpsOrigin(url, BIBIPET_WEBSITE_URL)) {
+                                view.stopLoading()
+                                if (isSafeExternalNavigation(url)) {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        status = "బాహ్య లింక్‌ను సంబంధిత యాప్‌లో తెరిచాం."
+                                    } catch (_: Exception) {
+                                        status = "ఈ బాహ్య లింక్‌ను తెరవడానికి సరైన యాప్ అందుబాటులో లేదు."
+                                    }
+                                } else {
+                                    status = "భద్రత కోసం అనధికారిక లేదా ప్రమాదకర నావిగేషన్ నిరోధించబడింది."
+                                }
+                                return
+                            }
                             // Every navigation invalidates callbacks and delayed retries from the prior page load,
                             // even when the destination has the same normalized path.
                             restoreRunId++
@@ -471,7 +486,7 @@ fun BibipetHistoryApp() {
                     val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
                     val parsedRecoveryUrl = Uri.parse(recoveryUrl)
                     val expectedHost = Uri.parse(BIBIPET_WEBSITE_URL).host
-                    val safeRecoveryUrl = parsedRecoveryUrl.scheme == "https" && parsedRecoveryUrl.host == expectedHost
+                    val safeRecoveryUrl = isOfficialHttpsOrigin(recoveryUrl, BIBIPET_WEBSITE_URL)
                     loadUrl(if (hasPendingRestore && safeRecoveryUrl) recoveryUrl else BIBIPET_WEBSITE_URL)
                 }
             },
