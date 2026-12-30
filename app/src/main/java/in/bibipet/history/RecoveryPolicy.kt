@@ -53,7 +53,7 @@ internal fun shouldRetryRestore(status: String, attempt: Int, maxAttempts: Int):
 
 /** Allow only ordinary browser, dialer, or email hand-offs outside the app origin. */
 internal fun isSafeExternalNavigation(candidateUrl: String?): Boolean {
-    if (candidateUrl.isNullOrBlank() || candidateUrl.any { it == '\\r' || it == '\\n' || it == '\\u0000' }) return false
+    if (candidateUrl.isNullOrBlank() || candidateUrl.any { it.code < 32 || it.code == 127 }) return false
     return try {
         val candidate = java.net.URI(candidateUrl)
         when (candidate.scheme?.lowercase(java.util.Locale.ROOT)) {
@@ -61,7 +61,7 @@ internal fun isSafeExternalNavigation(candidateUrl: String?): Boolean {
                 candidate.rawUserInfo == null &&
                 (candidate.port == -1 || candidate.port == if (candidate.scheme.equals("https", true)) 443 else 80)
             "mailto" -> candidate.rawSchemeSpecificPart.isNotBlank() &&
-                !candidate.rawSchemeSpecificPart.contains('\\r') && !candidate.rawSchemeSpecificPart.contains('\\n')
+                candidate.rawSchemeSpecificPart.none { it.code < 32 || it.code == 127 }
             "tel" -> candidate.rawSchemeSpecificPart.matches(Regex("[+0-9(). -]{3,32}"))
             else -> false
         }
