@@ -107,8 +107,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // A chooser callback belongs to this Activity/WebView instance and must not
+        // remain retained after destruction. Any unfinished camera capture is private
+        // temporary data; remove it rather than leaving an orphaned cache file.
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
+        pendingCameraFile?.delete()
+        pendingCameraFile = null
+        pendingCameraUri = null
         activeWebView?.let { releaseWebView(it) }
         super.onDestroy()
     }
