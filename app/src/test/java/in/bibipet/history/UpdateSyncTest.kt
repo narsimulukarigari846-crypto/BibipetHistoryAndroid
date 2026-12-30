@@ -27,6 +27,29 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun acceptsVersionWithWhitespaceAndOtherFields() {
+        assertEquals(
+            "20261230-video-songs-only-v2",
+            parseSiteVersion(""" { "status": "ok", "version" : "20261230-video-songs-only-v2", "cached": false } """)
+        )
+    }
+
+    @Test
+    fun rejectsNonStringVersion() {
+        assertNull(parseSiteVersion("""{"version":20261230}"""))
+    }
+
+    @Test
+    fun rejectsTrailingGarbageAfterJsonObject() {
+        assertNull(parseSiteVersion("""{"version":"20261230"} unexpected"""))
+    }
+
+    @Test
+    fun rejectsNonObjectPayload() {
+        assertNull(parseSiteVersion("""[{"version":"20261230"}]"""))
+    }
+
+    @Test
     fun rejectsEmptyResponse() {
         assertNull(parseSiteVersion(""))
         assertNull(parseSiteVersion(null))
