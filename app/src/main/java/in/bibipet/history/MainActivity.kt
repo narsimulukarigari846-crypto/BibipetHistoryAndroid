@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         callback?.onReceiveValue(selected)
         pendingCameraUri = null
     }
-    private fun openPhotoChooser(callback: ValueCallback<Array<Uri>>): Boolean {
+    fun openPhotoChooser(callback: ValueCallback<Array<Uri>>): Boolean {
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = callback
         return try {
