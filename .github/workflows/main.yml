@@ -11,12 +11,6 @@ on:
       - ".github/workflows/main.yml"
       - "ANDROID_AUDIT_QUEUE.md"
   workflow_dispatch:
-    inputs:
-      publish_final:
-        description: "Publish only after all app checks are complete"
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -64,31 +58,3 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
-
-  publish-approved-release:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_final == true
-    needs: build-and-test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download APK built by the successful CI job
-        uses: actions/download-artifact@v4
-        with:
-          name: bibipet-history-debug-apk
-          path: release-assets
-
-      - name: Publish explicitly approved APK release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: android-latest
-          name: Bibipet History Android App
-          body: |
-            Official Bibipet History Android app.
-            Download BibipetHistory.apk and install it on Android.
-            This is a sideload APK build; Android may ask you to allow installation from your browser.
-          files: release-assets/app-debug.apk
-          overwrite_files: true
-          make_latest: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
