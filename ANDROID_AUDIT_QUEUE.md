@@ -149,3 +149,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 
 - Record any test that cannot run in CI as blocked/device-required, not passed.
 - Do not introduce paid services, deployment tiers or usage charges without explicit approval.
+
+24. **CI workflow completeness, coverage and reproducibility** — newly identified; review before release.
+    - Current repository Actions history shows one workflow only: `.github/workflows/main.yml`, named “Build and publish Bibipet History Android APK”. It runs on pushes to `main` when selected paths change and on manual dispatch. No `pull_request` or scheduled trigger is configured.
+    - Current job runs JVM unit tests, builds a debug APK and uploads a private 7-day artifact. It does not run Android lint, static analysis, dependency vulnerability/license checks, instrumentation tests, emulator UI tests, manifest-merger assertions, APK signature/checksum verification or release-variant tests.
+    - No explicit `timeout-minutes`, workflow concurrency/cancel-in-progress policy, test-result report artifact, or CI failure notification policy is configured.
+    - Actions are referenced by mutable major tags (`@v4`), and the app icon is downloaded from the mutable website `main` branch without a pinned commit/checksum. This weakens reproducibility and supply-chain assurance.
+    - Push path filters cover app sources/resources, Gradle files, workflow and this queue, but changes to other build inputs (for example future root scripts/configuration or dependency metadata) must be reviewed and added to the filters.
+    - **Required:** decide and implement PR validation; add lint/static/security/dependency checks on free CI where practical; add emulator/instrumentation only if free runner limits allow; pin actions to reviewed full commit SHAs; pin/checksum external icon input or store it in the Android repo; add timeouts/concurrency; upload test reports; document which checks are CI-only versus device-only. Do not introduce paid runners/services.
