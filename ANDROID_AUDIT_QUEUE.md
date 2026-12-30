@@ -28,10 +28,10 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
    - **Limitations:** WebView `saveState/restoreState` does not guarantee preservation of live DOM form values. The app's explicit Apply snapshot path remains the reliable form-state recovery mechanism; rotation/process-death behavior still needs physical-device verification.
    - **Still required:** process kill/restart at each recovery transaction boundary, rotation during edit/restore, duplicate callback and delayed retry behavior, SharedPreferences commit failure simulation, and primary/backup conflict/cleanup interruption tests.
 
-5. **Snapshot JavaScript validation**
-   - Check save/restore schema parity, malformed values, duplicate field identities, dynamic forms, radio/checkbox groups, multi-select, contenteditable, file/password exclusion and oversized data.
-   - Ensure a partial restore never destroys the only valid snapshot.
-   - Add focused regression tests.
+5. **Snapshot JavaScript validation** — bounded schema checks added; runtime/security audit remains in progress.
+   - Save and restore validators now reject payloads over 2 MiB, more than 5,000 fields, and duplicate field indices; both paths validate the same core field types and snapshot metadata. Password and file inputs remain excluded.
+   - Existing backup/primary validation and partial-restore cleanup rules remain in place. CI #125 passed Kotlin Unit Tests and APK Build; these jobs do not execute the embedded JavaScript in a real WebView.
+   - **Remaining risks/tests:** duplicate DOM IDs/names and dynamic form identity, radio/checkbox groups, multi-select, contenteditable behavior and HTML sanitization, malformed localStorage, quota failures, and partial restore must be tested with a browser/WebView harness. The current published `index.html` has no static `contenteditable` elements, but the generic restore code still supports contenteditable HTML and must be reviewed before release.
 
 6. **Network and HTTP behavior**
    - Verify connect/read/call timeouts, transient versus permanent failures, retry limits, stale cached responses and offline recovery.
