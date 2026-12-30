@@ -10,8 +10,8 @@
         android:allowBackup="true"
         android:label="Bibipet History"
         android:supportsRtl="true"
-        android:icon="@drawable/bibipet_app_icon"
-        android:roundIcon="@drawable/bibipet_app_icon"
+        android:icon="@drawable/bibipet_app_icon_image"
+        android:roundIcon="@drawable/bibipet_app_icon_image"
         android:theme="@style/AppTheme">
 
         <activity
