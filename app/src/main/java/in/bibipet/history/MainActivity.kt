@@ -38,7 +38,7 @@ private const val VERSION_URL = "https://aqvnqdziuojbsczthtnn.supabase.co/functi
 
 private const val SAVE_PAGE_STATE_JS = """(function(){try{var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));var fields=es.map(function(e,i){var t=(e.type||"").toLowerCase();if(t==="password"||t==="file")return null;return {i:i,tag:e.tagName,type:t,id:e.id||"",name:e.name||"",value:e.tagName==="SELECT"&&e.multiple?Array.from(e.selectedOptions).map(function(o){return o.value;}):(("value" in e)?e.value:null),checked:("checked" in e)?e.checked:null,html:e.isContentEditable?e.innerHTML:null};});sessionStorage.setItem("__bibipet_sync_snapshot",JSON.stringify({fields:fields,x:window.scrollX,y:window.scrollY}));return "saved";}catch(e){return "save-error";}})();"""
 
-private const val RESTORE_PAGE_STATE_JS = """(function(){try{var raw=sessionStorage.getItem("__bibipet_sync_snapshot");if(!raw)return "no-snapshot";var s=JSON.parse(raw);var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));(s.fields||[]).forEach(function(f){if(!f)return;var e=null;if(f.id)e=es.find(function(x){return x.id===f.id&&x.tagName===f.tag;});if(!e&&f.name)e=es.find(function(x){return x.name===f.name&&x.tagName===f.tag&&((f.type!=="radio"&&f.type!=="checkbox")||(x.type===f.type&&x.value===f.value));});if(!e&&!f.id&&!f.name)e=es[f.i];if(!e)return;if(f.html!==null&&e.isContentEditable){e.innerHTML=f.html;}else if(e.tagName==="SELECT"&&e.multiple&&Array.isArray(f.value)){Array.from(e.options).forEach(function(o){o.selected=f.value.indexOf(o.value)!==-1;});}else{if(f.value!==null&&"value" in e){var p=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:e.tagName==="SELECT"?HTMLSelectElement.prototype:HTMLInputElement.prototype;var d=Object.getOwnPropertyDescriptor(p,"value");if(d&&d.set)d.set.call(e,f.value);else e.value=f.value;}if(f.checked!==null&&"checked" in e){var c=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"checked");if(c&&c.set)c.set.call(e,f.checked);else e.checked=f.checked;}}e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));});window.scrollTo(s.x||0,s.y||0);sessionStorage.removeItem("__bibipet_sync_snapshot");return "restored";}catch(e){return "restore-error";}})();"""
+private const val RESTORE_PAGE_STATE_JS = """(function(){try{var raw=sessionStorage.getItem("__bibipet_sync_snapshot");if(!raw)return {status:"no-snapshot",missing:0,restored:0};var s=JSON.parse(raw);var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));var missing=0,restored=0;(s.fields||[]).forEach(function(f){if(!f)return;var e=null;if(f.id)e=es.find(function(x){return x.id===f.id&&x.tagName===f.tag;});if(!e&&f.name)e=es.find(function(x){return x.name===f.name&&x.tagName===f.tag&&((f.type!=="radio"&&f.type!=="checkbox")||(x.type===f.type&&x.value===f.value));});if(!e&&!f.id&&!f.name)e=es[f.i];if(!e){missing++;return;}if(f.html!==null&&e.isContentEditable){e.innerHTML=f.html;}else if(e.tagName==="SELECT"&&e.multiple&&Array.isArray(f.value)){Array.from(e.options).forEach(function(o){o.selected=f.value.indexOf(o.value)!==-1;});}else{if(f.value!==null&&"value" in e){var p=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:e.tagName==="SELECT"?HTMLSelectElement.prototype:HTMLInputElement.prototype;var d=Object.getOwnPropertyDescriptor(p,"value");if(d&&d.set)d.set.call(e,f.value);else e.value=f.value;}if(f.checked!==null&&"checked" in e){var c=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"checked");if(c&&c.set)c.set.call(e,f.checked);else e.checked=f.checked;}}e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));restored++;});window.scrollTo(s.x||0,s.y||0);if(missing===0)sessionStorage.removeItem("__bibipet_sync_snapshot");return {status:missing===0?"restored":"partial",missing:missing,restored:restored};}catch(e){return {status:"restore-error",missing:0,restored:0};}})();"""
 
 class MainActivity : ComponentActivity() {
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
@@ -205,17 +205,27 @@ fun BibipetHistoryApp() {
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, url: String) {
                             if (url == savedUrl && pendingApply) {
-                                view.postDelayed({ view.evaluateJavascript(RESTORE_PAGE_STATE_JS) { restoreResult ->
-                                    installedVersion = latestVersion
-                                    context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
-                                    updateReady = false
-                                    pendingApply = false
-                                    status = if (restoreResult == "\"restored\"") {
-                                        "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి."
-                                    } else {
-                                        "తాజా వెర్షన్ వర్తింపజేసింది; కొన్ని ఫారమ్ వివరాలు తిరిగి పొందలేకపోయాయి."
+                                fun restoreWithRetry(attempt: Int) {
+                                    view.evaluateJavascript(RESTORE_PAGE_STATE_JS) { restoreResult ->
+                                        val result = try { JSONObject(restoreResult ?: "{}") } catch (_: Exception) { JSONObject() }
+                                        val restoreStatus = result.optString("status", "restore-error")
+                                        val missing = result.optInt("missing", 0)
+                                        if (restoreStatus == "partial" && attempt < 6) {
+                                            view.postDelayed({ restoreWithRetry(attempt + 1) }, 500L)
+                                        } else {
+                                            installedVersion = latestVersion
+                                            context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
+                                            updateReady = false
+                                            pendingApply = false
+                                            status = when (restoreStatus) {
+                                                "restored" -> "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాలు, స్క్రోల్ స్థానం తిరిగి పొందబడ్డాయి."
+                                                "partial" -> "తాజా వెర్షన్ వర్తింపజేసింది; $missing ఫీల్డ్‌లు ఇంకా కనిపించలేదు. సేవ్ చేసిన వివరాలు తదుపరి ప్రయత్నం కోసం ఉంచబడ్డాయి."
+                                                else -> "తాజా వెర్షన్ వర్తింపజేసింది; ఫారమ్ వివరాల పునరుద్ధరణను నిర్ధారించలేకపోయాం."
+                                            }
+                                        }
                                     }
-                                 } }, 1000L)
+                                }
+                                view.postDelayed({ restoreWithRetry(1) }, 1000L)
                             }
                         }
                     }
