@@ -25,6 +25,18 @@ class UpdateSyncTest {
         .build()
 
     @Test
+    fun retriesOnlyTransientVersionHttpStatuses() {
+        assertEquals(true, shouldRetryVersionHttpStatus(408))
+        assertEquals(true, shouldRetryVersionHttpStatus(429))
+        assertEquals(true, shouldRetryVersionHttpStatus(500))
+        assertEquals(true, shouldRetryVersionHttpStatus(503))
+        assertEquals(false, shouldRetryVersionHttpStatus(301))
+        assertEquals(false, shouldRetryVersionHttpStatus(400))
+        assertEquals(false, shouldRetryVersionHttpStatus(401))
+        assertEquals(false, shouldRetryVersionHttpStatus(404))
+    }
+
+    @Test
     fun trustsOnlyPinnedHttpsVersionEndpoint() {
         assertEquals(true, isTrustedVersionEndpoint("https://aqvnqdziuojbsczthtnn.supabase.co/functions/v1/bibipet-visitor-api?mode=version"))
         assertEquals(true, isTrustedVersionEndpoint("https://aqvnqdziuojbsczthtnn.supabase.co:443/functions/v1/bibipet-visitor-api?mode=version"))
