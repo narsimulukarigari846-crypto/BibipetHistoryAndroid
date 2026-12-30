@@ -136,6 +136,18 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun trimsWhitespaceAroundVersionValue() {
+        assertEquals("20261230-v3", parseSiteVersion("""{"version":"  20261230-v3  "}"""))
+    }
+
+    @Test
+    fun rejectsNonObjectAndNullVersionValues() {
+        assertNull(parseSiteVersion("""null"""))
+        assertNull(parseSiteVersion("""{"version":null}"""))
+        assertNull(parseSiteVersion("""{"version":false}"""))
+    }
+
+    @Test
     fun rejectsEmptyResponse() {
         assertNull(parseSiteVersion(""))
         assertNull(parseSiteVersion(null))
