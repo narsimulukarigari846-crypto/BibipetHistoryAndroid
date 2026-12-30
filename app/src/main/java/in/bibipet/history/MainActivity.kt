@@ -212,14 +212,19 @@ fun BibipetHistoryApp() {
                                 status = "ఇప్పటికే ఉన్న Pending Snapshot‌ను మార్చలేదు. దానినే Restore చేయడానికి మళ్లీ ప్రయత్నించండి."
                                 return@evaluateJavascript
                             }
-                            pendingApply = true
-                            syncPrefs.edit()
+                            val pendingSaved = syncPrefs.edit()
                                 .putString("sync_restore_url", savedUrl)
                                 .putString("sync_restore_target_version", latestVersion)
                                 .putBoolean("sync_restore_pending", true)
-                                .apply()
-                            status = "ఫారమ్ వివరాలు తాత్కాలికంగా భద్రపరచబడ్డాయి. తాజా పేజీ తెరుస్తోంది…"
-                            w.reload()
+                                .commit()
+                            if (pendingSaved) {
+                                pendingApply = true
+                                status = "ఫారమ్ వివరాలు, Pending Recovery సమాచారం భద్రంగా సేవ్ అయ్యాయి. తాజా పేజీ తెరుస్తోంది…"
+                                w.reload()
+                            } else {
+                                pendingApply = false
+                                status = "Snapshot సేవ్ అయింది కానీ Pending Recovery సమాచారం నిల్వ కాలేదు. పేజీ రీలోడ్ చేయలేదు; Snapshot అలాగే ఉంది."
+                            }
                         } else {
                             pendingApply = false
                             status = if (saveResult == "\"snapshot-conflict\"") "Primary, Backup Snapshot‌లలో విభేదం ఉంది. ఏ కాపీని తొలగించలేదు; Recovery‌ను పరిశీలించండి." else "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
@@ -265,6 +270,10 @@ fun BibipetHistoryApp() {
                         override fun onPageFinished(view: WebView, url: String) {
                             if (sameRestorePage(url, savedUrl) && sameRestorePage(view.url, url) && !restoreInProgress && (pendingApply || context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false))) {
                                 savedUrl = url
+                                val recoveryPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
+                                if (recoveryPrefs.getBoolean("sync_restore_pending", false)) {
+                                    recoveryPrefs.edit().putString("sync_restore_url", url).commit()
+                                }
                                 restoreInProgress = true
                                 val activeRestoreRun = ++restoreRunId
                                 fun restoreWithRetry(attempt: Int) {
