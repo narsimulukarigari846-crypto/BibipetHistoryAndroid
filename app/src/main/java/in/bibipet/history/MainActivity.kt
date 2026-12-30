@@ -205,7 +205,7 @@ fun BibipetHistoryApp() {
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, url: String) {
                             if (url == savedUrl && pendingApply) {
-                                view.evaluateJavascript(RESTORE_PAGE_STATE_JS) { restoreResult ->
+                                view.postDelayed({ view.evaluateJavascript(RESTORE_PAGE_STATE_JS) { restoreResult ->
                                     installedVersion = latestVersion
                                     context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).edit().putString("loaded_site_version", latestVersion).apply()
                                     updateReady = false
@@ -215,7 +215,7 @@ fun BibipetHistoryApp() {
                                     } else {
                                         "తాజా వెర్షన్ వర్తింపజేసింది; కొన్ని ఫారమ్ వివరాలు తిరిగి పొందలేకపోయాయి."
                                     }
-                                }
+                                 } }, 1000L)
                             }
                         }
                     }
