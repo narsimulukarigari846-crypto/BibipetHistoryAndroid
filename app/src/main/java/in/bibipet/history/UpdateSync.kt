@@ -19,6 +19,14 @@ private const val VERSION_URL =
     "https://aqvnqdziuojbsczthtnn.supabase.co/functions/v1/bibipet-visitor-api?mode=version"
 private const val SYNC_PREFS = "bibipet_sync_state"
 
+internal fun parseSiteVersion(responseBody: String?): String? {
+    return try {
+        JSONObject(responseBody.orEmpty()).optString("version").takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 class UpdateSync(
     context: Context,
     params: WorkerParameters
@@ -44,9 +52,8 @@ class UpdateSync(
                     return@withContext Result.retry()
                 }
 
-                val payload = JSONObject(response.body?.string().orEmpty())
-                val version = payload.optString("version")
-                if (version.isBlank()) {
+                val version = parseSiteVersion(response.body?.string())
+                if (version == null) {
                     markCheckFailed()
                     return@withContext Result.retry()
                 }
