@@ -179,3 +179,13 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - #146 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52853602698
 - #147 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52853776698
 - These results establish CI/build/test success only; they do not establish physical-device, release-signing, Play Store or production acceptance.
+
+
+### File chooser and camera lifecycle audit — 2026-12-31
+- Reviewed MainActivity chooser handling, camera temp-file creation, FileProvider scope and activity destruction.
+- Added cleanup in MainActivity.onDestroy(): complete any outstanding WebView chooser callback with null, delete an unfinished temporary camera capture, and clear its URI/file references before releasing the WebView.
+- Code commit: 59555c9e5ece2001b99f388f12dad764fe49f092.
+- The existing chooser supports image MIME type, multiple gallery selection, camera output through a cache-only FileProvider URI, and deletes cancelled camera files. Old camera files are also pruned after 24 hours on the next chooser launch.
+- Still blocked/device-required: rotation/process death while chooser is open, camera/gallery cancellation and repeated launches, actual URI grants/readability, multi-select behavior, large images, MIME filtering, and WebView callback delivery after lifecycle recreation. Activity recreation may invalidate the original WebView callback; do not claim this flow is fully solved without device testing.
+- Downloads are not implemented as a dedicated download flow; verify the site does not expose downloads requiring native handling before release.
+- CI for the cleanup commit has been triggered by the app source push; record its result only after inspecting the Actions run.
