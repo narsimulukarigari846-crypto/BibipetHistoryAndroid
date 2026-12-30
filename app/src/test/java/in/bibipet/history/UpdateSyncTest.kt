@@ -126,6 +126,16 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun decodesEscapedJsonVersionString() {
+        assertEquals("site\"release", parseSiteVersion("""{"version":"site\\\"release"}"""))
+    }
+
+    @Test
+    fun rejectsMalformedObjectWithTrailingContent() {
+        assertNull(parseSiteVersion("""{"version":"20261230"} trailing"""))
+    }
+
+    @Test
     fun rejectsEmptyResponse() {
         assertNull(parseSiteVersion(""))
         assertNull(parseSiteVersion(null))
