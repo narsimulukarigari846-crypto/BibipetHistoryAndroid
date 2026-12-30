@@ -50,6 +50,26 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun persistsVersionOnlyAfterConfirmedRecovery() {
+        assertEquals(true, shouldPersistInstalledVersion("restored", "20261230-video-songs-only-v2"))
+        assertEquals(true, shouldPersistInstalledVersion("no-snapshot-complete", "20261230-video-songs-only-v2"))
+    }
+
+    @Test
+    fun doesNotPersistVersionForUnconfirmedRecovery() {
+        assertEquals(false, shouldPersistInstalledVersion("snapshot-conflict", "20261230-video-songs-only-v2"))
+        assertEquals(false, shouldPersistInstalledVersion("partial", "20261230-video-songs-only-v2"))
+        assertEquals(false, shouldPersistInstalledVersion("restore-error", "20261230-video-songs-only-v2"))
+    }
+
+    @Test
+    fun doesNotClearPendingRecoveryWithoutKnownVersion() {
+        assertEquals(false, shouldPersistInstalledVersion("restored", ""))
+        assertEquals(false, shouldPersistInstalledVersion("restored", "తెలియదు"))
+        assertEquals(false, shouldPersistInstalledVersion("no-snapshot-complete", ""))
+    }
+
+    @Test
     fun rejectsEmptyResponse() {
         assertNull(parseSiteVersion(""))
         assertNull(parseSiteVersion(null))
