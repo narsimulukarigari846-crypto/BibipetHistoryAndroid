@@ -127,7 +127,7 @@ class UpdateSyncTest {
 
     @Test
     fun decodesEscapedJsonVersionString() {
-        assertEquals("site\"release", parseSiteVersion("""{"version":"site\\\"release"}"""))
+        assertEquals("site\"release", parseSiteVersion("""{"version":"site\"release"}"""))
     }
 
     @Test
