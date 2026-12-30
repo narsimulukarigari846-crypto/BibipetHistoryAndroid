@@ -20,13 +20,12 @@ private const val SYNC_PREFS = "bibipet_sync_state"
 
 internal fun parseSiteVersion(responseBody: String?): String? {
     if (responseBody.isNullOrBlank()) return null
-
-    // Keep parsing independent of Android's org.json runtime so JVM unit tests
-    // can exercise the same logic used by the worker.
-    val match = Regex("""(?s)^\s*\{.*?"version"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)".*\}\s*$""")
-        .find(responseBody) ?: return null
-
-    return match.groupValues[1].takeIf { it.isNotBlank() }
+    return try {
+        val value = org.json.JSONObject(responseBody).opt("version") as? String
+        value?.takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
 }
 
 class UpdateSync(
