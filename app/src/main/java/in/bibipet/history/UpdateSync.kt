@@ -23,7 +23,7 @@ internal fun parseSiteVersion(responseBody: String?): String? {
 
     // Keep parsing independent of Android's org.json runtime so JVM unit tests
     // can exercise the same logic used by the worker.
-    val match = Regex(""""version"\\s*:\\s*"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"""")
+    val match = Regex(""""version"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)""")
         .find(responseBody) ?: return null
 
     return match.groupValues[1].takeIf { it.isNotBlank() }
