@@ -151,7 +151,7 @@ fun BibipetHistoryApp() {
     LaunchedEffect(Unit) {
         try {
             val result = withContext(Dispatchers.IO) {
-                OkHttpClient().newCall(Request.Builder().url(VERSION_URL)
+                VersionSyncHttp.client.newCall(Request.Builder().url(VERSION_URL)
                     .header("Cache-Control", "no-cache").build()).execute().use { response ->
                     if (!response.isSuccessful) error("HTTP ${response.code}")
                     parseSiteVersion(response.body?.string()).orEmpty()
@@ -392,7 +392,7 @@ fun BibipetHistoryApp() {
         if (syncBusy) {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    OkHttpClient().newCall(Request.Builder().url(VERSION_URL)
+                    VersionSyncHttp.client.newCall(Request.Builder().url(VERSION_URL)
                         .header("Cache-Control", "no-cache").build()).execute().use { response ->
                         if (!response.isSuccessful) error("HTTP ${response.code}")
                         parseSiteVersion(response.body?.string()).orEmpty()
