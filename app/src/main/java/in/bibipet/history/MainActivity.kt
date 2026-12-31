@@ -300,6 +300,15 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
+            TextButton(
+                enabled = webViewRef != null,
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                onClick = {
+                    val page = webViewRef
+                    if (page?.canGoBack() == true) page.goBack()
+                    else (context as? Activity)?.finish()
+                }
+            ) { Text("← Back") }
             Column(Modifier.weight(1f)) {
                 Text("వెర్షన్: $latestVersion", color = Color(0xFFF1DFBD), style = MaterialTheme.typography.labelLarge)
                 Text("చివరి Sync: $lastSyncTime", color = Color(0xFFD0C7B7), style = MaterialTheme.typography.labelSmall)
