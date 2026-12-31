@@ -193,7 +193,7 @@ internal fun RemoteControlScreen(onBack: () -> Unit) {
                             if (device.type.contains("androidtvremote2")) {
                                 Button(onClick = {
                                     manualIp = device.host?.hostAddress.orEmpty()
-                                    client.connect(manualIp)
+                                    scope.launch { client.connect(manualIp) }
                                 }, enabled = !connected) { Text("Connect / Pair this TV") }
                             }
                         }
@@ -203,7 +203,7 @@ internal fun RemoteControlScreen(onBack: () -> Unit) {
         }
 
         if (manualIp.isNotBlank() && connection !is ConnectionStatus.Connected) {
-            OutlinedButton(onClick = { client.connect(manualIp.trim()) }, enabled = !needsPairing) {
+            OutlinedButton(onClick = { scope.launch { client.connect(manualIp.trim()) } }, enabled = !needsPairing) {
                 Text("Connect using TV IP")
             }
         }
