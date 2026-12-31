@@ -125,6 +125,35 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun autoApplyRequiresVerifiedNewVersionAndSafeReadyPage() {
+        val safe = mapOf(
+            "isOfficialPage" to true, "pageFullyLoaded" to true,
+            "liveVersionVerified" to true, "hasPendingRecovery" to false,
+            "busy" to false, "restoreInProgress" to false
+        )
+        fun allowed(overrides: Map<String, Boolean> = emptyMap()): Boolean =
+            shouldAutoApplyUpdate(
+                isOfficialPage = overrides["isOfficialPage"] ?: safe.getValue("isOfficialPage"),
+                pageFullyLoaded = overrides["pageFullyLoaded"] ?: safe.getValue("pageFullyLoaded"),
+                liveVersionVerified = overrides["liveVersionVerified"] ?: safe.getValue("liveVersionVerified"),
+                hasPendingRecovery = overrides["hasPendingRecovery"] ?: safe.getValue("hasPendingRecovery"),
+                busy = overrides["busy"] ?: safe.getValue("busy"),
+                restoreInProgress = overrides["restoreInProgress"] ?: safe.getValue("restoreInProgress"),
+                latestVersion = "63", installedVersion = "62"
+            )
+        assertEquals(true, allowed())
+        assertEquals(false, allowed(mapOf("isOfficialPage" to false)))
+        assertEquals(false, allowed(mapOf("pageFullyLoaded" to false)))
+        assertEquals(false, allowed(mapOf("liveVersionVerified" to false)))
+        assertEquals(false, allowed(mapOf("hasPendingRecovery" to true)))
+        assertEquals(false, allowed(mapOf("busy" to true)))
+        assertEquals(false, allowed(mapOf("restoreInProgress" to true)))
+        assertEquals(false, shouldAutoApplyUpdate(true, true, true, false, false, false, "62", "62"))
+        assertEquals(false, shouldAutoApplyUpdate(true, true, true, false, false, false, "", "62"))
+        assertEquals(false, shouldAutoApplyUpdate(true, true, false, false, false, false, "63", "62"))
+    }
+
+    @Test
     fun acceptsOnlyOfficialHttpsOriginForWebViewNavigation() {
         assertEquals(true, isOfficialHttpsOrigin(
             "https://bibipet-history-live-free.onrender.com/new-page?x=1",
