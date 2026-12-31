@@ -234,8 +234,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             }
             lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
             status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Sync నొక్కి నిర్ధారించండి." else "తాజా వెర్షన్ చెక్ పూర్తయింది"
-        } catch (e: Exception) {
-            status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
+        } catch (_: Exception) {
+            status = "Sync విఫలమైంది. Internet కనెక్షన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."
         }
     }
 
@@ -672,8 +672,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 updateReady = hasPendingRecovery || (result.isNotBlank() && result != installedVersion)
                 lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
                 status = if (hasPendingRecovery) "మునుపటి Recovery Pending‌లో ఉంది. Apply నొక్కితే అదే Recovery కొనసాగుతుంది." else if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Apply నొక్కితే పేజీ తాజా అవుతుంది." else "మీరు తాజా వెర్షన్‌లో ఉన్నారు."
-            } catch (e: Exception) {
-                status = "Sync విఫలమైంది: ${e.message ?: "నెట్‌వర్క్ సమస్య"}"
+            } catch (_: Exception) {
+                status = "Sync విఫలమైంది. Internet కనెక్షన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."
             } finally {
                 syncBusy = false
             }
