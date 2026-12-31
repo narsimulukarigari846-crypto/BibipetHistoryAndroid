@@ -205,6 +205,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
     var syncBusy by remember { mutableStateOf(false) }
     var updateReady by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var webViewGeneration by remember { mutableStateOf(0) }
     var savedUrl by remember { mutableStateOf(context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getString("sync_restore_url", BIBIPET_WEBSITE_URL) ?: BIBIPET_WEBSITE_URL) }
 
     LaunchedEffect(Unit) {
@@ -333,6 +334,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             }
         }
         Text(status, modifier = Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall)
+        androidx.compose.runtime.key(webViewGeneration) {
         AndroidView(
             factory = {
                 WebView(it).apply {
@@ -370,6 +372,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                     }
                     webViewClient = object : WebViewClient() {
                         private var restoreRunId = 0
+                        private var pendingRestoreRunnable: Runnable? = null
 
                         override fun shouldOverrideUrlLoading(
                             view: WebView,
@@ -398,6 +401,30 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                             }
 
                             status = "భద్రత కోసం ఈ రకమైన బాహ్య లింక్ నిరోధించబడింది."
+                            return true
+                        }
+
+                        override fun onRenderProcessGone(
+                            view: WebView,
+                            detail: android.webkit.RenderProcessGoneDetail
+                        ): Boolean {
+                            // A renderer-dead WebView cannot be reused. Remove it and let Compose
+                            // create a fresh instance; persisted recovery state remains untouched.
+                            pendingRestoreRunnable?.let(view::removeCallbacks)
+                            pendingRestoreRunnable = null
+                            restoreRunId++
+                            restoreInProgress = false
+                            if (webViewRef === view) webViewRef = null
+                            val activity = context as? MainActivity
+                            if (activity?.activeWebView === view) activity.activeWebView = null
+                            (view.parent as? android.view.ViewGroup)?.removeView(view)
+                            view.destroy()
+                            status = if (detail.didCrash()) {
+                                "వెబ్ పేజీ ప్రాసెస్ ఆగిపోయింది. కొత్త పేజీని మళ్లీ ప్రారంభిస్తున్నాం; Pending Recovery భద్రంగా ఉంటుంది."
+                            } else {
+                                "వెబ్ పేజీ ప్రాసెస్ సిస్టమ్ ద్వారా ముగిసింది. కొత్త పేజీని ప్రారంభిస్తున్నాం; Pending Recovery భద్రంగా ఉంటుంది."
+                            }
+                            webViewGeneration++
                             return true
                         }
 
@@ -451,6 +478,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                             }
                             // Every navigation invalidates callbacks and delayed retries from the prior page load,
                             // even when the destination has the same normalized path.
+                            pendingRestoreRunnable?.let(view::removeCallbacks)
+                            pendingRestoreRunnable = null
                             restoreRunId++
                             restoreInProgress = false
                         }
@@ -473,7 +502,13 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                                         val missing = result.optInt("missing", 0)
                                         if (shouldRetryRestore(restoreStatus, attempt, 6)) {
                                             val retryDelay = 500L * attempt
-                                            view.postDelayed({ restoreWithRetry(attempt + 1) }, retryDelay)
+                                            val retry = Runnable {
+                                                pendingRestoreRunnable = null
+                                                restoreWithRetry(attempt + 1)
+                                            }
+                                            pendingRestoreRunnable?.let(view::removeCallbacks)
+                                            pendingRestoreRunnable = retry
+                                            view.postDelayed(retry, retryDelay)
                                         } else {
                                             if (restoreStatus == "restored" || restoreStatus == "no-snapshot-complete") {
                                                 val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
@@ -516,10 +551,17 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                                             }
                                             pendingApply = false
                                             restoreInProgress = restoreStatus == "cleanup-pending"
+                                            pendingRestoreRunnable = null
                                         }
                                     }
                                 }
-                                view.postDelayed({ restoreWithRetry(1) }, 1000L)
+                                val initialRetry = Runnable {
+                                    pendingRestoreRunnable = null
+                                    restoreWithRetry(1)
+                                }
+                                pendingRestoreRunnable?.let(view::removeCallbacks)
+                                pendingRestoreRunnable = initialRetry
+                                view.postDelayed(initialRetry, 1000L)
                             }
                         }
                     }
@@ -547,6 +589,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             },
             modifier = Modifier.fillMaxSize()
         )
+        }
     }
 
     LaunchedEffect(syncBusy) {
