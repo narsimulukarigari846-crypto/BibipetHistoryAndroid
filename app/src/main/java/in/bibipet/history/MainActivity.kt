@@ -22,6 +22,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -61,7 +63,7 @@ class MainActivity : ComponentActivity() {
         pendingCameraUri = null
         pendingCameraFile = null
     }
-    fun openPhotoChooser(callback: ValueCallback<Array<Uri>>): Boolean {
+    fun openPhotoChooser(callback: ValueCallback<Array<Uri>>, fileChooserParams: WebChromeClient.FileChooserParams?): Boolean {
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = callback
         return try {
@@ -76,8 +78,18 @@ class MainActivity : ComponentActivity() {
                 putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
-            val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            val galleryIntent = (fileChooserParams?.createIntent()
+                ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }).apply {
+                // Preserve the website input's requested selection mode and image type.
+                type = "image/*"
+                putExtra(
+                    Intent.EXTRA_ALLOW_MULTIPLE,
+                    fileChooserParams?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val chooser = Intent.createChooser(galleryIntent, "ఫోటో ఎంచుకోండి లేదా కెమెరాతో తీయండి")
             chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
@@ -271,21 +283,37 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
         onDispose { syncPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    BackHandler(enabled = webViewRef?.canGoBack() == true) { webViewRef?.goBack() }
+    BackHandler(enabled = true) {
+        val currentWebView = webViewRef
+        if (currentWebView?.canGoBack() == true) {
+            currentWebView.goBack()
+        } else {
+            (context as? Activity)?.finish()
+        }
+    }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF4EFE5))) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth()
+                .background(Color(0xFF26372F))
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f)) { Text("వెర్షన్: $latestVersion", style = MaterialTheme.typography.labelMedium); Text("చివరి Sync: $lastSyncTime", style = MaterialTheme.typography.labelSmall) }
-            TextButton(enabled = !syncBusy, onClick = {
+            Column(Modifier.weight(1f)) {
+                Text("వెర్షన్: $latestVersion", color = Color(0xFFF1DFBD), style = MaterialTheme.typography.labelLarge)
+                Text("చివరి Sync: $lastSyncTime", color = Color(0xFFD0C7B7), style = MaterialTheme.typography.labelSmall)
+            }
+            TextButton(
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                enabled = !syncBusy, onClick = {
                 syncBusy = true
                 status = "తాజా వెర్షన్ పరిశీలిస్తోంది…"
             }) { Text(if (syncBusy) "Checking…" else "Sync") }
             if (updateReady) {
-                TextButton(onClick = {
+                TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                    onClick = {
                     val w = webViewRef ?: return@TextButton
                     val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
                     if (syncPrefs.getBoolean("sync_restore_pending", false)) {
@@ -338,7 +366,10 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                     }
                 }) { Text("Apply") }
             }
-            TextButton(enabled = webViewRef != null, onClick = { showClearRecoveryDialog = true }) {
+            TextButton(
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                enabled = webViewRef != null, onClick = { showClearRecoveryDialog = true }
+            ) {
                 Text("Recovery Clear")
             }
         }
@@ -388,7 +419,12 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 }
             )
         }
-        Text(status, modifier = Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall)
+        Text(
+            status,
+            color = Color(0xFF34483D),
+            modifier = Modifier.fillMaxWidth().background(Color(0xFFE9DFCE)).padding(horizontal = 12.dp, vertical = 7.dp),
+            style = MaterialTheme.typography.labelSmall
+        )
         androidx.compose.runtime.key(webViewGeneration) {
         AndroidView(
             factory = {
@@ -631,7 +667,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                     webChromeClient = object : WebChromeClient() {
                         override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
                             if (filePathCallback == null) return false
-                            return (context as? MainActivity)?.openPhotoChooser(filePathCallback) ?: false
+                            return (context as? MainActivity)?.openPhotoChooser(filePathCallback, fileChooserParams) ?: false
                         }
                     }
                     webViewRef = this
