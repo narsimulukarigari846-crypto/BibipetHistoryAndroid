@@ -93,6 +93,17 @@ class MainActivity : ComponentActivity() {
         setContent { BibipetHistoryApp(savedInstanceState) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        activeWebView?.onResume()
+    }
+
+    override fun onPause() {
+        // Pause WebView timers and rendering while the Activity is not foregrounded.
+        activeWebView?.onPause()
+        super.onPause()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         activeWebView?.saveState(outState)
