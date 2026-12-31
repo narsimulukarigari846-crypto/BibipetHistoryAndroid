@@ -10,6 +10,15 @@ on:
       - "gradle.properties"
       - ".github/workflows/main.yml"
       - "ANDROID_AUDIT_QUEUE.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/main.yml"
+      - "ANDROID_AUDIT_QUEUE.md"
   workflow_dispatch:
 
 permissions:
