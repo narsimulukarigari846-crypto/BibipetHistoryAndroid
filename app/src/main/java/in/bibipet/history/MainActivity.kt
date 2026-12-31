@@ -2,6 +2,7 @@ package `in`.bibipet.history
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
@@ -34,6 +35,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
+
+
+private fun Context.findBibipetActivity(): MainActivity? {
+    var current: Context = this
+    val visited = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Context, Boolean>())
+    while (visited.add(current)) {
+        if (current is MainActivity) return current
+        current = (current as? ContextWrapper)?.baseContext ?: return null
+    }
+    return null
+}
+
+private const val ANDROID_MENU_FALLBACK_JS = """(function(){try{if(window.__bibipetAndroidMenuFallback)return 'already-installed';var nav=document.getElementById('nav'),btn=document.getElementById('navbtn');if(!nav||!btn)return 'menu-not-found';window.__bibipetAndroidMenuFallback=true;function close(){nav.classList.remove('open');nav.style.removeProperty('display');nav.style.removeProperty('position');nav.style.removeProperty('top');nav.style.removeProperty('left');nav.style.removeProperty('right');nav.style.removeProperty('z-index');nav.style.removeProperty('max-height');nav.style.removeProperty('overflow-y');btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-label','Open menu');btn.textContent='☰';}function open(){var r=btn.getBoundingClientRect();nav.classList.add('open');nav.style.setProperty('display','flex','important');nav.style.setProperty('position','fixed','important');nav.style.setProperty('top',Math.max(0,r.bottom)+'px','important');nav.style.setProperty('left','0','important');nav.style.setProperty('right','0','important');nav.style.setProperty('z-index','2147483000','important');nav.style.setProperty('max-height',Math.max(120,innerHeight-r.bottom-8)+'px','important');nav.style.setProperty('overflow-y','auto','important');btn.setAttribute('aria-expanded','true');btn.setAttribute('aria-label','Close menu');btn.textContent='✕';}btn.addEventListener('click',function(e){e.preventDefault();e.stopImmediatePropagation();if(nav.classList.contains('open'))close();else open();},true);nav.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('a'))close();},true);document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});window.addEventListener('resize',function(){if(nav.classList.contains('open'))open();},{passive:true});return 'installed';}catch(e){return 'menu-fallback-error';}})();"""
 
 private const val BIBIPET_WEBSITE_URL = "https://bibipet-history-live-free.onrender.com/"
 private const val BIBIPET_ORIGIN = "https://bibipet-history-live-free.onrender.com"
@@ -83,8 +97,10 @@ class MainActivity : ComponentActivity() {
                     type = "image/*"
                     addCategory(Intent.CATEGORY_OPENABLE)
                 }).apply {
-                // Preserve the website input's requested selection mode and image type.
+                // Use the Android document/photo picker, not a fake text field inside the WebView.
+                addCategory(Intent.CATEGORY_OPENABLE)
                 type = "image/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png", "image/webp"))
                 putExtra(
                     Intent.EXTRA_ALLOW_MULTIPLE,
                     fileChooserParams?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
@@ -203,6 +219,7 @@ private class BibipetNativeBridge(context: Context) {
 @Composable
 fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
     val context = LocalContext.current
+    val hostActivity = remember(context) { context.findBibipetActivity() }
     var status by remember { mutableStateOf("వెబ్‌సైట్‌తో కనెక్ట్ అవుతోంది…") }
     val syncPrefs = remember { context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE) }
     var latestVersion by remember { mutableStateOf(syncPrefs.getString("latest_site_version", "తెలియదు").orEmpty().ifBlank { "తెలియదు" }) }
@@ -288,7 +305,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
         if (currentWebView?.canGoBack() == true) {
             currentWebView.goBack()
         } else {
-            (context as? Activity)?.finish()
+            hostActivity?.finish()
         }
     }
 
@@ -346,7 +363,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                     }
                     savedUrl = currentPageUrl
                     w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
-                        val activityDestroyed = (context as? Activity)?.isDestroyed == true
+                        val activityDestroyed = hostActivity?.isDestroyed == true
                         if (!shouldAcceptWebViewCallback(webViewRef === w, activityDestroyed)) return@evaluateJavascript
                         if (saveResult == "\"saved\"") {
                             if (syncPrefs.getBoolean("sync_restore_pending", false)) {
@@ -592,6 +609,11 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                         }
 
                         override fun onPageFinished(view: WebView, url: String) {
+                            if (isOfficialHttpsOrigin(url, BIBIPET_WEBSITE_URL)) {
+                                // Android WebView fallback: keep the site menu operable even if the
+                                // page's own menu listener failed to attach during startup.
+                                view.evaluateJavascript(ANDROID_MENU_FALLBACK_JS, null)
+                            }
                             if (isSameOfficialRestorePage(url, savedUrl, BIBIPET_WEBSITE_URL) && isSameOfficialRestorePage(view.url, url, BIBIPET_WEBSITE_URL) && !restoreInProgress && (pendingApply || context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getBoolean("sync_restore_pending", false))) {
                                 savedUrl = url
                                 val recoveryPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
@@ -676,7 +698,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                     webChromeClient = object : WebChromeClient() {
                         override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
                             if (filePathCallback == null) return false
-                            return (context as? MainActivity)?.openPhotoChooser(filePathCallback, fileChooserParams) ?: false
+                            return hostActivity?.openPhotoChooser(filePathCallback, fileChooserParams) ?: run { filePathCallback.onReceiveValue(null); true }
                         }
                     }
                     webViewRef = this
