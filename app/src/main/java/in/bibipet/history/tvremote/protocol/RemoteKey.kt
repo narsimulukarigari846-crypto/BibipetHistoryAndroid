@@ -1,6 +1,6 @@
-package in.bibipet.history.tvremote.protocol
+package `in`.bibipet.history.tvremote.protocol
 
-import in.bibipet.history.tvremote.protocol.remote.RemoteKeyCode
+import `in`.bibipet.history.tvremote.protocol.remote.RemoteKeyCode
 
 enum class RemoteKey(
     val displayName: String,
