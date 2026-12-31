@@ -68,3 +68,7 @@ internal fun isSafeExternalNavigation(candidateUrl: String?): Boolean {
         }
     } catch (_: Exception) { false }
 }
+
+/** Ignore asynchronous WebView results after replacement or Activity destruction. */
+internal fun shouldAcceptWebViewCallback(isCurrentWebView: Boolean, activityDestroyed: Boolean): Boolean =
+    isCurrentWebView && !activityDestroyed
