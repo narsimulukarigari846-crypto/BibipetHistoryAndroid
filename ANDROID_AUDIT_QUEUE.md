@@ -150,11 +150,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Record any test that cannot run in CI as blocked/device-required, not passed.
 - Do not introduce paid services, deployment tiers or usage charges without explicit approval.
 
-24. **CI workflow completeness, coverage and reproducibility** — inventory updated through CI #146 (currently in progress at the time of this check); substantial coverage gaps remain release-blocking.
+24. **CI workflow completeness, coverage and reproducibility** — inventory updated through CI #151; substantial coverage gaps remain release-blocking.
     - GitHub Actions REST API checked on 2026-12-31: **130 run records** currently exist, covering run numbers #11–#146. Latest run **#146 is In Progress**, run ID **52853602698**, commit **c8b8da6ad04ca4d67cf64e3f222465554c5cc3da**. URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52853602698. Previous run **#145 Success**, run ID **52853268073**, commit **5bc6cb27a93007890c8bcf6f3921d5289e42795c**.
     - #145 job inspected: all steps Success — Checkout, Java 17, Android SDK setup/package install, Gradle 8.9, official icon fetch, `gradle testDebugUnitTest`, `gradle assembleDebug`, and private 7-day CI APK artifact upload. This is CI validation only, not physical-device or production-signed release validation.
-    - Of 132 API records, **113 Success and 18 Failure**; no in-progress, queued, cancelled or other statuses remained at the time of this update. Historical failures: #75, #76, #87–#97, #108, #111, #112, #114 and #122. Keep failure history intact; later successes do not erase original failures.
-    - Run numbers absent from the current API inventory (1–145): **#1–#10, #13, #14, #24, #26, #30 and #47** (16 missing records). These are absent from the API response; deletion is only one possible explanation and cannot be proven from this inventory alone. Do not mark them as failed or successful.
+    - Of 135 API records, **117 Success and 18 Failure**; no in-progress, queued, cancelled or other statuses remained at the time of this update. Historical failures: #75, #76, #87–#97, #108, #111, #112, #114 and #122. Keep failure history intact; later successes do not erase original failures.
+    - Run numbers absent from the current API inventory (1–151): **#1–#10, #13, #14, #24, #26, #30 and #47** (16 missing records). These are absent from the API response; deletion is only one possible explanation and cannot be proven from this inventory alone. Do not mark them as failed or successful.
     - Exactly one workflow file exists: `.github/workflows/main.yml`. It triggers on pushes to `main` with selected path filters and manual dispatch only; no `pull_request`, scheduled, tag/release or reusable workflow trigger is configured. Path filters include `app/**`, `gradle/**`, root `*.gradle.kts`, `gradle.properties`, this workflow and this queue.
     - Missing CI checks: Android Lint; Kotlin/static analysis; dependency vulnerability and license scan; dependency lock/SBOM; instrumentation or emulator UI tests; merged-manifest assertions; release variant and signing verification; APK checksum/signature provenance; test report retention; automated website/API parity check; PR validation.
     - No explicit job timeout, workflow concurrency/cancel policy, CI failure notification or scheduled health/parity run is configured. The workflow has a single build-and-test job.
@@ -191,3 +191,13 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - CI for the cleanup commit has been triggered by the app source push; record its result only after inspecting the Actions run.
 
 - Additional source finding: WebChromeClient currently ignores FileChooserParams and always launches an image-only chooser (image/*). This is consistent with the current photo-upload path but is not a generic file chooser; confirm all site upload controls are image-only. A dedicated DownloadListener/download destination policy is not present, so any website download flow remains unsupported and must be checked before release.
+
+
+### CI #148–#151 verification (2026-12-31)
+- **#148 Success** — run ID 52854177892, commit f26af304efecd729695198d8808e3f1e61c8d6f1.
+- **#149 Success** — run ID 52854294957, commit 59555c9e5ece2001b99f388f12dad764fe49f092.
+- **#150 Success** — run ID 52854314164, commit ff778a03fa9b56d5ca1cd79857d23aa8d0edf0e1.
+- **#151 Success** — run ID 52854342604, commit 2afde10a145e5b5d993ecc382f1a0113cdef528c.
+- Inspected all four Actions jobs. Each completed the Java/Android SDK/Gradle setup, official icon fetch, Unit Tests, Debug APK build, private 7-day CI artifact upload and cleanup successfully.
+- Inventory refreshed across both Actions API pages: 135 records; 117 Success, 18 Failure, zero active runs; 16 run numbers remain absent from the API listing. Absence does not prove deletion or outcome.
+- CI success is not physical-device validation or production release acceptance.
