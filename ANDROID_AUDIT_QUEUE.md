@@ -367,3 +367,15 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Website commit `3a1a701fce39e90aa9325a72933939c49a2e0153` refines mobile navigation, buttons, cards, spacing and the forest/parchment/gold theme.
 - Website workflows for commit `4466565...` were not yet all complete. The live-services parity workflow failed because Render's latest deployment remained at `d5488ed161c567f0d05cb19879c13c68522c6208`, not the new GitHub source commit. Therefore these website source fixes must **not** be described as live on Render until deployment parity is independently confirmed. Vercel/Render/Supabase parity remains a separate deployment blocker.
 - Physical retest is still required for menu touch response, every menu link, name/photo upload including camera/gallery and failed upload, modal dismissal via ✕/outside tap/Android Back, horse alignment at different screen widths, theme readability, and visible Back returning to the previous page/scroll position. Do not mark Physical test #1 passed based on source edits or CI.
+
+### Physical Android test #2 — menu and visitor photo picker hardening (2026-12-31)
+- User reports on the installed app: menu icon does not open the menu/options; menu items do not navigate reliably; visitor name/photo prompt is not presented as the website modal; selecting the photo input shows a nonfunctional file field instead of opening the Android picker.
+- Android commit `2e3885232d081a92976afcf3d4f3923a982fc656`:
+  - Adds safe `ContextWrapper` traversal to resolve the hosting `MainActivity` from Compose's wrapped context. This fixes the risk that the WebChromeClient file chooser callback could fail because `context as? MainActivity` returned null.
+  - Routes WebView file chooser requests through the resolved Activity and returns a clean null selection if the Activity is unavailable.
+  - Keeps the native gallery/document picker and camera chooser, and explicitly requests supported image MIME types.
+  - Injects an Android-only fallback menu controller after official page loads. It opens a scrollable overlay menu above page content, updates accessibility state, closes on link selection/Escape, and leaves normal website behavior unchanged outside the app.
+- Android CI run `52885930876` was queued at the time this note was written; inspect complete unit-test, lint, APK-build and artifact steps before marking CI verified.
+- This source change does not establish that every menu link targets an existing page or that the Android system picker works on the handset. Verify each nav item and photo selection/upload on the physical device.
+- The website visitor modal is already a combined name + photo form with gallery/camera buttons and delayed first-visit prompt. The native file chooser integration was the likely Android-specific blocker; confirm the full flow after the updated app is installed.
+- Physical retest remains mandatory. Do not mark this test passed from CI alone; no final APK publication is approved.
