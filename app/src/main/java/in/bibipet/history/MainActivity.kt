@@ -355,6 +355,10 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                             status = "భద్రత కోసం అధికారిక Bibipet History పేజీలో మాత్రమే Recovery data తొలగించవచ్చు."
                             return@TextButton
                         }
+                        // Invalidate any delayed/in-flight restore callback before clearing its data.
+                        cancelPendingWebViewCallbacks?.invoke()
+                        pendingApply = false
+                        restoreInProgress = false
                         w.evaluateJavascript(CLEAR_RECOVERY_STATE_JS) { clearResult ->
                             val activityDestroyed = (context as? Activity)?.isDestroyed == true
                             if (!shouldAcceptWebViewCallback(webViewRef === w, activityDestroyed)) return@evaluateJavascript
