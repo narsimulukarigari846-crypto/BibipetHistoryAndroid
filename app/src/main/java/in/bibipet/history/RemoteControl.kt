@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -20,13 +21,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import `in`.bibipet.history.tvremote.protocol.AndroidTvRemoteV2Client
+import `in`.bibipet.history.tvremote.protocol.ConnectionStatus
+import `in`.bibipet.history.tvremote.protocol.KeyManagerHelper
+import `in`.bibipet.history.tvremote.protocol.RemoteKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,9 +69,7 @@ private class WifiTvDiscovery(context: Context) {
             }
             TV_DISCOVERY_TYPES.forEach { serviceType ->
                 val listener = object : NsdManager.DiscoveryListener {
-                    override fun onDiscoveryStarted(type: String) {
-                        onStatus("Wi-Fiలో TV పరికరాలను వెతుకుతోంది…")
-                    }
+                    override fun onDiscoveryStarted(type: String) { onStatus("Wi-Fiలో TV పరికరాలను వెతుకుతోంది…") }
                     override fun onServiceFound(service: NsdServiceInfo) {
                         val identity = "${service.serviceName}|${service.serviceType}"
                         if (!resolved.add(identity)) return
@@ -77,13 +83,9 @@ private class WifiTvDiscovery(context: Context) {
                                     onDevice(DiscoveredTv(info.serviceName, info.serviceType, info.host, info.port))
                                 }
                             })
-                        } catch (_: Exception) {
-                            onStatus("పరికర వివరాలు పొందడంలో సమస్య వచ్చింది.")
-                        }
+                        } catch (_: Exception) { onStatus("పరికర వివరాలు పొందడంలో సమస్య వచ్చింది.") }
                     }
-                    override fun onServiceLost(service: NsdServiceInfo) {
-                        onStatus("TV నెట్‌వర్క్‌లో మార్పు గుర్తించబడింది. మళ్లీ Scan చేయండి.")
-                    }
+                    override fun onServiceLost(service: NsdServiceInfo) { onStatus("TV నెట్‌వర్క్‌లో మార్పు గుర్తించబడింది. మళ్లీ Scan చేయండి.") }
                     override fun onDiscoveryStopped(type: String) = Unit
                     override fun onStartDiscoveryFailed(type: String, errorCode: Int) {
                         onStatus("Wi-Fi Scan ప్రారంభం కాలేదు (error $errorCode).")
@@ -112,108 +114,158 @@ private class WifiTvDiscovery(context: Context) {
 
 @Composable
 internal fun RemoteControlScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     val discovery = remember(context) { WifiTvDiscovery(context) }
     val devices = remember { mutableStateListOf<DiscoveredTv>() }
-    val status = remember { mutableStateOf("TV కోసం Wi-Fi Scan ప్రారంభించండి.") }
-    val manualIp = remember { mutableStateOf("") }
-    val checking = remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var statusText by remember { mutableStateOf("TV కోసం Wi-Fi Scan ప్రారంభించండి.") }
+    var manualIp by remember { mutableStateOf("") }
+    var pinCode by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
+    val client = remember(context, scope) { AndroidTvRemoteV2Client(context.applicationContext, scope) }
+    val connection by client.status.collectAsState()
+    val connected = connection is ConnectionStatus.Connected
+    val needsPairing = connection is ConnectionStatus.NeedsPairing
 
-    DisposableEffect(discovery) {
-        onDispose { discovery.stop() }
+    DisposableEffect(discovery, client) {
+        onDispose { discovery.stop(); client.disconnect() }
     }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onBack) { Text("← Back") }
             Text("BIBIPET Universal Remote", style = MaterialTheme.typography.titleLarge)
         }
-        Text("Wi-Fi TV Discovery", style = MaterialTheme.typography.titleMedium)
-        Text("ఫోన్, TV ఒకే Wi-Fi నెట్‌వర్క్‌లో ఉండాలి. TVలో Android TV Remote service సపోర్ట్ అవసరం.")
+        Text("Wi-Fi TV Remote", style = MaterialTheme.typography.titleMedium)
+        Text("ఫోన్, TV ఒకే Wi-Fi నెట్‌వర్క్‌లో ఉండాలి. Android TV Remote service v2 సపోర్ట్ ఉన్న TVలకు Pairing పనిచేస్తుంది.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 devices.clear()
-                status.value = "Scan ప్రారంభిస్తోంది…"
+                statusText = "Scan ప్రారంభిస్తోంది…"
                 discovery.start(
                     onDevice = { device ->
                         if (devices.none { it.name == device.name && it.type == device.type }) devices.add(device)
                     },
-                    onStatus = { status.value = it }
+                    onStatus = { statusText = it }
                 )
             }) { Text("Scan TV") }
-            OutlinedButton(onClick = {
-                discovery.stop()
-                status.value = "Scan ఆపబడింది."
-            }) { Text("Stop") }
+            OutlinedButton(onClick = { discovery.stop(); statusText = "Scan ఆపబడింది." }) { Text("Stop") }
         }
-        Text(status.value, style = MaterialTheme.typography.bodyMedium)
+        Text(statusText, style = MaterialTheme.typography.bodyMedium)
 
-        Text("Manual TV IP fallback", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
-            value = manualIp.value,
-            onValueChange = { manualIp.value = it.trim() },
+            value = manualIp,
+            onValueChange = { manualIp = it.trim() },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("TV IP address") },
             placeholder = { Text("ఉదా: 192.168.1.25") }
         )
         Button(
-            enabled = manualIp.value.isNotBlank() && !checking.value,
+            enabled = manualIp.isNotBlank() && !checking && !connected,
             onClick = {
-                val ip = manualIp.value.trim()
-                checking.value = true
-                status.value = "TV Remote pairing port‌ను తనిఖీ చేస్తోంది…"
+                val ip = manualIp.trim()
+                checking = true
+                statusText = "TV pairing port‌ను తనిఖీ చేస్తోంది…"
                 scope.launch {
                     val reachable = withContext(Dispatchers.IO) {
-                        try {
-                            Socket().use { socket ->
-                                socket.connect(InetSocketAddress(ip, 6467), 2500)
-                                true
-                            }
-                        } catch (_: Exception) {
-                            false
-                        }
+                        try { Socket().use { it.connect(InetSocketAddress(ip, 6467), 2500); true } }
+                        catch (_: Exception) { false }
                     }
-                    checking.value = false
-                    status.value = if (reachable) {
-                        "Port 6467 అందుబాటులో ఉంది. ఇది network pre-check మాత్రమే; Pairing ఇంకా చేయలేదు."
-                    } else {
-                        "TV Remote pairing port 6467కి కనెక్ట్ కాలేదు. IP, ఒకే Wi-Fi, TV Remote service తనిఖీ చేయండి."
-                    }
+                    checking = false
+                    statusText = if (reachable) "Pairing service కనిపించింది. Connect నొక్కి TV codeతో Pair చేయండి." else "TV pairing port అందుబాటులో లేదు. IP, ఒకే Wi-Fi, TV Remote service తనిఖీ చేయండి."
                 }
             }
-        ) { Text(if (checking.value) "Checking…" else "Check TV connection") }
+        ) { Text(if (checking) "Checking…" else "Check TV connection") }
 
-        Text(
-            "గమనిక: ఈ పరీక్ష TVని Pair చేయదు. Pairing తర్వాతే Remote commands పంపగలం.",
-            style = MaterialTheme.typography.bodySmall
-        )
-
-        if (devices.isEmpty()) {
-            Text("ఇంకా TV పరికరాలు కనిపించలేదు. Routerలో guest isolation ఆఫ్ ఉందో, TVలో Android TV Remote service ఆన్ ఉందో చూడండి.")
-        } else {
+        if (devices.isNotEmpty()) {
             Text("గుర్తించిన పరికరాలు: ${devices.size}", style = MaterialTheme.typography.titleSmall)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f, fill = false)) {
                 items(devices, key = { "${it.name}-${it.type}" }) { device ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(device.name, style = MaterialTheme.typography.titleMedium)
-                            Text(if (device.type.contains("googlecast")) "Google Cast" else "Android TV Remote service")
+                            Text(if (device.type.contains("googlecast")) "Google Cast (discovery only)" else "Android TV Remote v2")
                             Text("Network: ${device.host?.hostAddress ?: "తెలియదు"}:${device.port}")
-                            OutlinedButton(onClick = { manualIp.value = device.host?.hostAddress.orEmpty() }) {
-                                Text("Use this TV IP")
+                            if (device.type.contains("androidtvremote2")) {
+                                Button(onClick = {
+                                    manualIp = device.host?.hostAddress.orEmpty()
+                                    client.connect(manualIp)
+                                }, enabled = !connected) { Text("Connect / Pair this TV") }
                             }
                         }
                     }
                 }
             }
         }
+
+        if (manualIp.isNotBlank() && connection !is ConnectionStatus.Connected) {
+            OutlinedButton(onClick = { client.connect(manualIp.trim()) }, enabled = !needsPairing) {
+                Text("Connect using TV IP")
+            }
+        }
+
+        Text(
+            when (connection) {
+                is ConnectionStatus.Connected -> "కనెక్ట్ అయింది: ${(connection as ConnectionStatus.Connected).deviceName}"
+                is ConnectionStatus.Connecting -> (connection as ConnectionStatus.Connecting).message
+                is ConnectionStatus.NeedsPairing -> "TV స్క్రీన్‌పై కనిపించే 6 అక్షరాల pairing code నమోదు చేయండి."
+                is ConnectionStatus.Error -> (connection as ConnectionStatus.Error).message
+                ConnectionStatus.Disconnected -> "ఇంకా TVకి కనెక్ట్ కాలేదు."
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+
+        if (needsPairing) {
+            OutlinedTextField(
+                value = pinCode,
+                onValueChange = { pinCode = it.uppercase().filter { c -> c.isDigit() || c in 'A'..'F' }.take(6) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("TV Pairing Code (6 characters)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+            )
+            Button(onClick = { scope.launch { client.finishPairing(pinCode) } }, enabled = pinCode.length == 6) {
+                Text("Pair TV")
+            }
+        }
+
+        if (connected) {
+            Text("Remote Controls", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                RemoteButton("Power") { client.sendKey(RemoteKey.POWER) }
+                RemoteButton("Home") { client.sendKey(RemoteKey.HOME) }
+                RemoteButton("Back") { client.sendKey(RemoteKey.BACK) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                RemoteButton("▲") { client.sendKey(RemoteKey.DPAD_UP) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                RemoteButton("◀") { client.sendKey(RemoteKey.DPAD_LEFT) }
+                RemoteButton("OK") { client.sendKey(RemoteKey.DPAD_CENTER) }
+                RemoteButton("▶") { client.sendKey(RemoteKey.DPAD_RIGHT) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                RemoteButton("▼") { client.sendKey(RemoteKey.DPAD_DOWN) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                RemoteButton("Vol +") { client.sendKey(RemoteKey.VOLUME_UP) }
+                RemoteButton("Mute") { client.sendKey(RemoteKey.VOLUME_MUTE) }
+                RemoteButton("Vol −") { client.sendKey(RemoteKey.VOLUME_DOWN) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                RemoteButton("Play/Pause") { client.sendKey(RemoteKey.MEDIA_PLAY_PAUSE) }
+                RemoteButton("Input") { client.sendKey(RemoteKey.TV_INPUT) }
+                RemoteButton("Disconnect") { client.disconnect() }
+            }
+        }
     }
+}
+
+@Composable
+private fun RemoteButton(label: String, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.weight(1f)) { Text(label) }
 }
