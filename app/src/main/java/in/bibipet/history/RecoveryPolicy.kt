@@ -9,6 +9,21 @@ internal fun shouldPersistInstalledVersion(status: String, version: String?): Bo
     return recoveryConfirmed && !version.isNullOrBlank() && version != "తెలియదు"
 }
 
+/** Auto-apply only after a verified live version and a fully loaded official page, with no recovery conflict. */
+internal fun shouldAutoApplyUpdate(
+    isOfficialPage: Boolean,
+    pageFullyLoaded: Boolean,
+    liveVersionVerified: Boolean,
+    hasPendingRecovery: Boolean,
+    busy: Boolean,
+    restoreInProgress: Boolean,
+    latestVersion: String?,
+    installedVersion: String?
+): Boolean = isOfficialPage && pageFullyLoaded && liveVersionVerified &&
+    !hasPendingRecovery && !busy && !restoreInProgress &&
+    !latestVersion.isNullOrBlank() && latestVersion != "తెలియదు" &&
+    latestVersion != installedVersion
+
 /** Accept only the configured HTTPS origin, with no user-info or nonstandard port. */
 internal fun isOfficialHttpsOrigin(candidateUrl: String?, officialUrl: String): Boolean {
     if (candidateUrl.isNullOrBlank()) return false
