@@ -400,47 +400,63 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFFF4EFE5))) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth()
                 .background(Color(0xFF26372F))
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            TextButton(
-                enabled = webViewRef != null,
-                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
-                onClick = {
-                    val page = webViewRef
-                    if (page?.canGoBack() == true) page.goBack()
-                    else hostActivity?.finish()
-                }
-            ) { Text("← Back") }
-            Column(Modifier.weight(1f)) {
-                Text("వెర్షన్: $latestVersion", color = Color(0xFFF1DFBD), style = MaterialTheme.typography.labelLarge)
-                Text("చివరి Sync: $lastSyncTime", color = Color(0xFFD0C7B7), style = MaterialTheme.typography.labelSmall)
-            }
-            TextButton(
-                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
-                enabled = !syncBusy, onClick = {
-                syncBusy = true
-                status = "తాజా వెర్షన్ పరిశీలిస్తోంది…"
-            }) { Text(if (syncBusy) "Checking…" else "Sync") }
-            TextButton(
-                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
-                onClick = { showRemote = true }
-            ) { Text("Remote") }
-            if (updateReady) {
-                TextButton(
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
-                    onClick = { startSafeApply(automatic = false) }
-                ) { Text("Apply") }
-            }
-            TextButton(
-                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
-                enabled = webViewRef != null, onClick = { showClearRecoveryDialog = true }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                Text("Recovery Clear")
+                TextButton(
+                    enabled = webViewRef != null,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                    onClick = {
+                        val page = webViewRef
+                        if (page?.canGoBack() == true) page.goBack()
+                        else hostActivity?.finish()
+                    }
+                ) { Text("← Back", maxLines = 1) }
+                Column(Modifier.weight(1f)) {
+                    Text("వెర్షన్: $latestVersion", color = Color(0xFFF1DFBD), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    Text("చివరి Sync: $lastSyncTime", color = Color(0xFFD0C7B7), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+                TextButton(
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                    enabled = !syncBusy, onClick = {
+                        syncBusy = true
+                        status = "తాజా వెర్షన్ పరిశీలిస్తోంది…"
+                    }
+                ) { Text(if (syncBusy) "Checking…" else "Sync", maxLines = 1) }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                TextButton(
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                    onClick = { showRemote = true }
+                ) { Text("Remote", maxLines = 1) }
+                if (updateReady) {
+                    TextButton(
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                        onClick = { startSafeApply(automatic = false) }
+                    ) { Text("Apply", maxLines = 1) }
+                }
+                TextButton(
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                    enabled = webViewRef != null,
+                    onClick = { showClearRecoveryDialog = true }
+                ) { Text("Recovery Clear", maxLines = 1) }
             }
         }
         if (showClearRecoveryDialog) {
