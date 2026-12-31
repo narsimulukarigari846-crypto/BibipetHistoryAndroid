@@ -151,7 +151,7 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Do not introduce paid services, deployment tiers or usage charges without explicit approval.
 
 24. **CI workflow completeness, coverage and reproducibility** — inventory updated through CI #151; substantial coverage gaps remain release-blocking.
-    - GitHub Actions REST API checked on 2026-12-31: **143 run records** currently exist through run number #159. Latest run **#159 Success**, run ID **52872827408**, commit **5cc5210eb9a5ce8794fc7bdd9014f0389b76a7fc**. URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52872827408. The #159 `build-and-test` job and all steps (including unit tests, debug APK build and private artifact upload) completed successfully.
+    - GitHub Actions REST API checked on 2026-12-31: **148 run records** currently exist through run number #159. Latest run **#159 Success**, run ID **52872827408**, commit **5cc5210eb9a5ce8794fc7bdd9014f0389b76a7fc**. URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52872827408. The #159 `build-and-test` job and all steps (including unit tests, debug APK build and private artifact upload) completed successfully.
     - #145 job inspected: all steps Success — Checkout, Java 17, Android SDK setup/package install, Gradle 8.9, official icon fetch, `gradle testDebugUnitTest`, `gradle assembleDebug`, and private 7-day CI APK artifact upload. This is CI validation only, not physical-device or production-signed release validation.
     - Current full two-page Actions API inventory after #159: **143 records = 125 Success, 18 Failure, 0 In Progress, 0 Queued, 0 Cancelled, 0 other**. Run-number gaps in the #1–#158 sequence remain #1–#10, #13, #14, #24, #26, #30 and #47 (16 absent records); absence does not prove deletion or outcome. Historical failures: #75, #76, #87–#97, #108, #111, #112, #114 and #122. Keep failure history intact; later successes do not erase original failures.
     - Run numbers absent from the current API inventory (1–151): **#1–#10, #13, #14, #24, #26, #30 and #47** (16 missing records). These are absent from the API response; deletion is only one possible explanation and cannot be proven from this inventory alone. Do not mark them as failed or successful.
@@ -238,9 +238,9 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - Source hardening committed: `384fc0d59437950184902df00aff80b90440061e` adds an idempotent Compose-owned cancellation hook for the WebViewClient's delayed restore Runnable and invokes it from AndroidView `onRelease` before releasing the WebView.
     - Async-result guard committed: `773139a69821e3433e2744ab3bb8f2ee11491ce0` adds `shouldAcceptWebViewCallback` and checks current WebView identity plus Activity destruction state before processing both Apply-save and restore `evaluateJavascript` results.
     - Regression test committed: `748fbee38e5d509efa8e64b153c9744a24e302ff` adds JVM coverage for current/stale WebView and live/destroyed Activity combinations.
-    - These commits triggered Android CI #161 and #162; at the latest API refresh both were queued. Do not mark source hardening CI-verified until both jobs complete and their steps are inspected.
+    - These commits triggered Android CI #161–#163. All three completed Failure; detailed compile diagnostics are recorded below. Do not mark source hardening CI-verified.
     - Device-required: rotate, background/foreground, kill/restart and induce renderer termination while restore callbacks are pending. Verify no stale UI writes, duplicate restore, leaked Activity/WebView or loss of pending recovery. The JVM policy test does not exercise actual Android WebView callbacks.
-    - Status: **Source hardening committed / CI pending / physical-device validation still blocked**.
+    - Status: **Source hardening committed / CI failed / fix required / physical-device validation still blocked**.
 
 
 ### Verified CI #155–#157 completion
@@ -263,7 +263,7 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 ### Verified CI #159 — 2026-12-31
 - **#159 SUCCESS** — run ID `52872827408`, commit `5cc5210eb9a5ce8794fc7bdd9014f0389b76a7fc`.
 - Inspected the completed `build-and-test` job and all steps: Java 17, Android SDK, SDK package install, Gradle, official icon fetch, `testDebugUnitTest`, `assembleDebug`, private 7-day CI artifact upload and post-job cleanup. Every step completed successfully.
-- Full Actions API inventory now reports **143 records: 125 Success, 18 Failure, 0 active, 0 queued, 0 cancelled**. Historical failures remain in the record.
+- Full Actions API inventory now reports **143 records: 126 Success, 22 Failure, 0 active, 0 queued, 0 cancelled**. Historical failures remain in the record.
 - #159 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52872827408
 - This verifies CI tests and a debug APK build only, not physical-device testing or production signing.
 
@@ -273,3 +273,16 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Inspected the complete `build-and-test` job: Java 17, Android SDK/package installation, Gradle, official icon fetch, Android unit tests, installable debug APK build, private CI artifact upload and cleanup all succeeded.
 - Latest Actions API refresh after the three item-26 source/test commits reports **146 records: 126 Success, 18 Failure, 2 Queued, 0 In Progress, 0 Cancelled**. #161 (run ID `52873654817`, source cancellation hook) and #162 (run ID `52873659633`, stale-callback policy/test) were queued at the time of inspection. Recheck both before recording final outcomes.
 - #160 success is CI-only validation; it does not establish device lifecycle behavior.
+
+### Remaining CI review queue — refreshed 2026-12-31
+- Queried both pages of the GitHub Actions API. Current inventory: **148 workflow-run records** through #164; **126 Success, 22 Failure, 0 In Progress, 0 Queued, 0 Cancelled**. All returned records are completed.
+- Latest verified success: **#160 SUCCESS**, run ID 52873104387, commit 66405179b45b5e5abf39a065bde4e9e4e457b3f7.
+- **New failures requiring review/fix:**
+- **#161 FAILURE** — run ID 52873654817, commit 384fc0d59437950184902df00aff80b90440061e: Kotlin compile failed. MainActivity.kt:310 and :510 could not resolve shouldAcceptWebViewCallback because the policy helper was committed afterward; :381 cannot infer lambda parameter type and reports unresolved view. Unit-test step failed; APK build/upload skipped. https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52873654817
+- **#162 FAILURE** — run ID 52873659633, commit 773139a69821e3433e2744ab3bb8f2ee11491ce0: Kotlin compile failed at MainActivity.kt:381 (cannot infer parameter type; unresolved view). Unit-test step failed; APK build/upload skipped. https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52873659633
+- **#163 FAILURE** — run ID 52873663980, commit 748fbee38e5d509efa8e64b153c9744a24e302ff: same :381 compile error. Unit-test step failed; APK build/upload skipped. https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52873663980
+- **#164 FAILURE** — run ID 52873694233, commit d576f17d3c697944324e834e43106f75b78dde57: same :381 compile error; queue documentation commit did not validate the source changes. Unit-test step failed; APK build/upload skipped. https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52873694233
+- The failure is not a test assertion: the Run Android unit tests step fails during Kotlin compilation. All setup steps succeed, and APK build plus artifact upload are skipped. The concrete unresolved view reference is in the WebViewClient init cancellation closure; it must capture/use the correct WebView instance explicitly or move cancellation ownership to a scope that has that instance. The policy-helper ordering explains the additional #161 unresolved helper errors; #162 onward include the helper but still fail at the closure.
+- Existing historical failure IDs remain preserved: #75, #76, #87–#97, #108, #111, #112, #114 and #122. New #161–#164 raise the failure total from 18 to 22. Later successes do not erase failure history.
+- API run-number gaps remain #1–#10, #13, #14, #24, #26, #30 and #47 (16 absent records); absence does not prove deletion or outcome. These are not active/pending runs.
+- **User review focus:** inspect #161–#164 and the line-381 callback-cancellation implementation before treating item 26 as passed. The queue also retains separate physical-device-required validations and other release blockers. No final APK is approved or published.
