@@ -1,4 +1,4 @@
-package in.bibipet.history.tvremote.protocol
+package `in`.bibipet.history.tvremote.protocol
 
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
