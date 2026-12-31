@@ -311,7 +311,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
         w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
             val activityDestroyed = hostActivity?.isDestroyed == true
             if (!shouldAcceptWebViewCallback(webViewRef === w, activityDestroyed)) return@evaluateJavascript
-            if (saveResult == "\\\"saved\\\"") {
+            if (saveResult == "\"saved\") {
                 if (syncPrefs.getBoolean("sync_restore_pending", false)) {
                     pendingApply = true
                     restoreInProgress = false
@@ -333,7 +333,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 }
             } else {
                 pendingApply = false
-                status = if (saveResult == "\\\"snapshot-conflict\\\"") "Primary, Backup Snapshot‌లలో విభేదం ఉంది. ఏ కాపీని తొలగించలేదు; Recovery‌ను పరిశీలించండి." else "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
+                status = if (saveResult == "\"snapshot-conflict\") "Primary, Backup Snapshot‌లలో విభేదం ఉంది. ఏ కాపీని తొలగించలేదు; Recovery‌ను పరిశీలించండి." else "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
             }
         }
     }
