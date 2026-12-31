@@ -39,6 +39,8 @@ private const val VERSION_URL = "https://aqvnqdziuojbsczthtnn.supabase.co/functi
 
 private const val SAVE_PAGE_STATE_JS = """(function(){var key="__bibipet_sync_snapshot",backup="__bibipet_sync_snapshot_backup";function valid(raw){try{if(typeof raw!=="string"||raw.length>2097152)return false;var p=JSON.parse(raw);return !!(p&&p.schema===1&&(!p.snapshotId||(typeof p.snapshotId==="string"&&p.snapshotId.length>=8&&p.snapshotId.length<=128))&&Array.isArray(p.fields)&&p.fields.length<=5000&&new Set(p.fields.filter(function(f){return f!==null;}).map(function(f){return f.i;})).size===p.fields.filter(function(f){return f!==null;}).length&&typeof p.savedAt==="number"&&Number.isFinite(p.savedAt)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.fields.every(function(f){return f===null||(f&&typeof f==="object"&&Number.isInteger(f.i)&&f.i>=0&&f.i<5000&&typeof f.tag==="string"&&/^[A-Z][A-Z0-9]*$/.test(f.tag)&&typeof f.type==="string"&&typeof f.id==="string"&&typeof f.name==="string"&&(f.value===null||typeof f.value==="string"||typeof f.value==="number"||(Array.isArray(f.value)&&f.value.every(function(v){return typeof v==="string";})) )&&(f.checked===null||typeof f.checked==="boolean")&&(f.html===null||typeof f.html==="string");}));}catch(e){return false;}}var old=localStorage.getItem(key),oldBackup=localStorage.getItem(backup);var primaryValid=old!==null&&valid(old),backupValid=oldBackup!==null&&valid(oldBackup);if(old!==null&&!primaryValid&&!backupValid)return "integrity-error";if(old===null&&oldBackup!==null){if(backupValid)return "snapshot-pending";return "integrity-error";}if(old!==null&&!primaryValid&&backupValid){try{localStorage.setItem(key,oldBackup);if(localStorage.getItem(key)!==oldBackup)return "conflict-repair-failed";}catch(repairError){return "conflict-repair-failed";}return "snapshot-pending";}if(old!==null&&primaryValid){var newest=old;if(backupValid){try{var p=JSON.parse(old),b=JSON.parse(oldBackup);if((p.savedAt===b.savedAt&&old!==oldBackup)||(p.snapshotId&&b.snapshotId&&p.snapshotId===b.snapshotId&&old!==oldBackup))return "snapshot-conflict";newest=(b.savedAt>p.savedAt)?oldBackup:old;}catch(parseError){return "integrity-error";}}try{localStorage.setItem(backup,newest);if(localStorage.getItem(backup)!==newest)return "backup-verification-failed";}catch(backupError){return "backup-verification-failed";}}else if(old===null&&oldBackup===null){}var previousPrimary=old;try{var markerKey="__bibipet_sync_restore_complete";try{localStorage.removeItem(markerKey);if(localStorage.getItem(markerKey)!==null)return "completion-marker-clear-failed";}catch(markerError){return "completion-marker-clear-failed";}var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));var fields=es.map(function(e,i){var t=(e.type||"").toLowerCase();if(t==="password"||t==="file")return null;return {i:i,tag:e.tagName,type:t,id:e.id||"",name:e.name||"",value:e.tagName==="SELECT"&&e.multiple?Array.from(e.selectedOptions).map(function(o){return o.value;}):(("value" in e)?e.value:null),checked:("checked" in e)?e.checked:null,html:e.isContentEditable?(e.textContent||""):null};});var snapshot=JSON.stringify({schema:1,snapshotId:(function(){try{return "snap-"+crypto.randomUUID();}catch(e){return "snap-"+Date.now()+"-"+Math.random().toString(36).slice(2);}})(),fields:fields,x:window.scrollX,y:window.scrollY,savedAt:Date.now()});if(!valid(snapshot))return "save-error";localStorage.setItem(key,snapshot);if(localStorage.getItem(key)!==snapshot)throw new Error("snapshot verification failed");return "saved";}catch(e){try{if(typeof previousPrimary!=="undefined"&&previousPrimary!==null){localStorage.setItem(key,previousPrimary);if(localStorage.getItem(key)!==previousPrimary)return "save-rollback-failed";}else if(localStorage.getItem(key)!==null){localStorage.removeItem(key);if(localStorage.getItem(key)!==null)return "save-rollback-failed";}}catch(rollbackError){return "save-rollback-failed";}return "save-error";}})();"""
 
+private const val CLEAR_RECOVERY_STATE_JS = """(function(){try{["__bibipet_sync_snapshot","__bibipet_sync_snapshot_backup","__bibipet_sync_restore_complete"].forEach(function(k){localStorage.removeItem(k);});return ["__bibipet_sync_snapshot","__bibipet_sync_snapshot_backup","__bibipet_sync_restore_complete"].every(function(k){return localStorage.getItem(k)===null;})?"cleared":"clear-verification-failed";}catch(e){return "clear-error";}})();"""
+
 private const val RESTORE_PAGE_STATE_JS = """(function(){try{var key="__bibipet_sync_snapshot",backup="__bibipet_sync_snapshot_backup";function readValidSnapshot(storageKey){try{var raw=localStorage.getItem(storageKey);if(!raw||raw.length>2097152)return null;var parsed=JSON.parse(raw);if(!parsed||parsed.schema!==1||(parsed.snapshotId!==undefined&&(typeof parsed.snapshotId!=="string"||parsed.snapshotId.length<8||parsed.snapshotId.length>128))||!Array.isArray(parsed.fields)||parsed.fields.length>5000||new Set(parsed.fields.filter(function(f){return f!==null;}).map(function(f){return f.i;})).size!==parsed.fields.filter(function(f){return f!==null;}).length||typeof parsed.savedAt!=="number"||!Number.isFinite(parsed.savedAt)||parsed.fields.length>5000||!Number.isFinite(parsed.x)||!Number.isFinite(parsed.y)||!parsed.fields.every(function(f){return f===null||(f&&typeof f==="object"&&Number.isInteger(f.i)&&f.i>=0&&f.i<5000&&typeof f.tag==="string"&&/^[A-Z][A-Z0-9]*$/.test(f.tag)&&typeof f.type==="string"&&typeof f.id==="string"&&typeof f.name==="string"&&(f.value===null||typeof f.value==="string"||typeof f.value==="number"||(Array.isArray(f.value)&&f.value.every(function(v){return typeof v==="string";})))&&(f.checked===null||typeof f.checked==="boolean")&&(f.html===null||typeof f.html==="string");}))return null;return parsed;}catch(e){return null;}}var primary=readValidSnapshot(key),secondary=readValidSnapshot(backup),s=null;if(primary&&secondary){if((primary.savedAt===secondary.savedAt&&localStorage.getItem(key)!==localStorage.getItem(backup))||(primary.snapshotId&&secondary.snapshotId&&primary.snapshotId===secondary.snapshotId&&localStorage.getItem(key)!==localStorage.getItem(backup)))return {status:"snapshot-conflict",missing:0,restored:0};s=primary.savedAt>=secondary.savedAt?primary:secondary;}else s=primary||secondary;if(!s){if(localStorage.getItem(key)===null&&localStorage.getItem(backup)===null){try{var done=JSON.parse(localStorage.getItem("__bibipet_sync_restore_complete")||"null");if(done&&done.schema===2&&done.path===location.pathname&&typeof done.savedAt==="number"&&Number.isFinite(done.savedAt)&&typeof done.restoreId==="string"&&done.restoreId.length>=8)return {status:"no-snapshot-complete",missing:0,restored:0};}catch(e){}return {status:"no-snapshot-unverified",missing:0,restored:0};}return {status:"restore-error",missing:0,restored:0};}var es=Array.from(document.querySelectorAll('input,textarea,select,[contenteditable="true"]'));var missing=0,restored=0;(s.fields||[]).forEach(function(f){if(!f)return;var e=null;if(f.id)e=es.find(function(x){return x.id===f.id&&x.tagName===f.tag;});if(!e&&f.name)e=es.find(function(x){return x.name===f.name&&x.tagName===f.tag&&((f.type!=="radio"&&f.type!=="checkbox")||(x.type===f.type&&x.value===f.value));});if(!e&&!f.id&&!f.name)e=es[f.i];if(!e){missing++;return;}var fieldPending=false;if(f.html!==null&&e.isContentEditable){e.textContent=f.html;}else if(e.tagName==="SELECT"&&e.multiple&&Array.isArray(f.value)){var wanted=f.value;Array.from(e.options).forEach(function(o){o.selected=wanted.indexOf(o.value)!==-1;});if(wanted.some(function(v){return !Array.from(e.options).some(function(o){return o.value===v;});}))fieldPending=true;}else{if(f.value!==null&&"value" in e){if(e.tagName==="SELECT"&&!Array.from(e.options).some(function(o){return o.value===String(f.value);}))fieldPending=true;var p=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:e.tagName==="SELECT"?HTMLSelectElement.prototype:HTMLInputElement.prototype;var d=Object.getOwnPropertyDescriptor(p,"value");if(d&&d.set)d.set.call(e,f.value);else e.value=f.value;}if(f.checked!==null&&"checked" in e){var c=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"checked");if(c&&c.set)c.set.call(e,f.checked);else e.checked=f.checked;}}e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));restored++;if(fieldPending)missing++;});window.scrollTo(s.x||0,s.y||0);if(missing===0){try{var restoreId=s.snapshotId||("legacy-"+String(s.savedAt)+"-"+String(s.fields.length)+"-"+String(s.x)+"-"+String(s.y));var completion=JSON.stringify({schema:2,restoreId:restoreId,savedAt:s.savedAt,path:location.pathname});localStorage.setItem("__bibipet_sync_restore_complete",completion);if(localStorage.getItem("__bibipet_sync_restore_complete")!==completion)return {status:"cleanup-pending",missing:0,restored:restored};localStorage.removeItem(backup);if(localStorage.getItem(backup)!==null)return {status:"cleanup-pending",missing:0,restored:restored};localStorage.removeItem(key);if(localStorage.getItem(key)!==null)return {status:"cleanup-pending",missing:0,restored:restored};}catch(cleanupError){return {status:"cleanup-pending",missing:0,restored:restored};}}return {status:missing===0?"restored":"partial",missing:missing,restored:restored};}catch(e){return {status:"restore-error",missing:0,restored:0};}})();"""
 
 class MainActivity : ComponentActivity() {
@@ -204,6 +206,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
     }
     var syncBusy by remember { mutableStateOf(false) }
     var updateReady by remember { mutableStateOf(false) }
+    var showClearRecoveryDialog by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var cancelPendingWebViewCallbacks by remember { mutableStateOf<(() -> Unit)?>(null) }
     var webViewGeneration by remember { mutableStateOf(0) }
@@ -335,6 +338,51 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                     }
                 }) { Text("Apply") }
             }
+            TextButton(enabled = webViewRef != null, onClick = { showClearRecoveryDialog = true }) {
+                Text("Recovery Clear")
+            }
+        }
+        if (showClearRecoveryDialog) {
+            AlertDialog(
+                onDismissRequest = { showClearRecoveryDialog = false },
+                title = { Text("Saved Recovery వివరాలు తొలగించాలా?") },
+                text = { Text("Apply ద్వారా సేవ్ చేసిన form snapshot, దాని backup మరియు recovery marker మాత్రమే తొలగుతాయి. వెబ్‌సైట్ visitor వివరాలు లేదా ఇతర website data తొలగవు. ఈ చర్యను తిరిగి పొందలేరు.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showClearRecoveryDialog = false
+                        val w = webViewRef ?: return@TextButton
+                        if (!isOfficialHttpsOrigin(w.url ?: "", BIBIPET_WEBSITE_URL)) {
+                            status = "భద్రత కోసం అధికారిక Bibipet History పేజీలో మాత్రమే Recovery data తొలగించవచ్చు."
+                            return@TextButton
+                        }
+                        w.evaluateJavascript(CLEAR_RECOVERY_STATE_JS) { clearResult ->
+                            val activityDestroyed = (context as? Activity)?.isDestroyed == true
+                            if (!shouldAcceptWebViewCallback(webViewRef === w, activityDestroyed)) return@evaluateJavascript
+                            if (clearResult == "\"cleared\"") {
+                                val cleared = syncPrefs.edit()
+                                    .remove("sync_restore_pending")
+                                    .remove("sync_restore_url")
+                                    .remove("sync_restore_target_version")
+                                    .commit()
+                                if (cleared) {
+                                    pendingApply = false
+                                    restoreInProgress = false
+                                    updateReady = latestVersion.isNotBlank() && latestVersion != installedVersion
+                                    status = "Saved Recovery snapshot, backup, marker మరియు Pending వివరాలు తొలగించబడ్డాయి."
+                                } else {
+                                    updateReady = true
+                                    status = "Snapshot తొలగింది; కానీ Pending metadata తొలగింపు నిర్ధారించబడలేదు. Recovery status పరిశీలించండి."
+                                }
+                            } else {
+                                status = "Recovery వివరాలు పూర్తిగా తొలగినట్లు నిర్ధారించలేకపోయాం. మళ్లీ ప్రయత్నించండి."
+                            }
+                        }
+                    }) { Text("తొలగించు") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showClearRecoveryDialog = false }) { Text("రద్దు") }
+                }
+            )
         }
         Text(status, modifier = Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall)
         androidx.compose.runtime.key(webViewGeneration) {
