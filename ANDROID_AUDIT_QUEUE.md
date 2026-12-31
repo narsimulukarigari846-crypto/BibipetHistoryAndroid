@@ -120,11 +120,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - **Remaining blockers:** repository has no Gradle Wrapper or distribution checksum; CI installs Gradle 8.9 via setup-gradle. No dependency lockfiles, Gradle dependency-verification metadata, license/SBOM report, or automated vulnerability scan. Need verify direct and transitive dependency advisories and reproducible build inputs before release. No secrets are configured in this build workflow; permissions remain `contents: read`.
     - **CI-only scope:** pinning prevents mutable action-tag drift but does not by itself prove upstream action code is vulnerability-free or guarantee reproducible APK bytes.
 
-18. **Automated test quality**
-    - Add regression tests for every discovered bug and security boundary.
-    - Separate unit, instrumentation and end-to-end coverage; make CI report each category clearly.
-    - Add static analysis/lint and dependency checks where they can run on the free CI setup.
-    - Verify tests fail when the relevant behavior is deliberately broken (avoid tests that only assert implementation details).
+18. **Automated test quality** — JVM regression coverage exists for sync parsing, navigation/bridge policies and callback lifecycle policy; Android lint added to CI; instrumentation/E2E and JavaScript runtime coverage remain release blockers.
+    - Current unit-test suite contains `UpdateSyncTest.kt` and `WebViewCallbackPolicyTest.kt`; no `app/src/androidTest` instrumentation suite is present.
+    - Existing tests cover trusted/untrusted origins, external navigation schemes, version response parsing/status/size limits, restore completion policy, retry limits and stale WebView callback policy.
+    - **CI change commit `f95314d7db0ede623138a8432b4f3b806082e158`:** added a dedicated `gradle lintDebug` step between JVM tests and APK build. The triggered run must be inspected; lint may expose source or manifest findings that need fixes.
+    - **Remaining blockers:** no instrumented WebView tests, no browser execution of embedded snapshot JavaScript, no physical-device/E2E tests, no coverage report or mutation testing, and no verified tests for storage clear failures, snapshot conflict/recovery interruption or account switching. Keep these as unverified until suitable test harness/device coverage exists.
 
 19. **Crash, diagnostics and observability**
     - Ensure errors are actionable without exposing personal data, tokens, URLs with sensitive query values or form contents.
@@ -330,3 +330,8 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 
 ### Supply-chain CI action pinning — 2026-12-31
 - Commit `0d1fcb7af57b86d3efa23b4babf0ddbb9d2264f2` pins all five third-party workflow actions to full upstream commit SHAs. Inspect the triggered CI run before marking this item CI-verified.
+
+
+### Automated test quality work — 2026-12-31
+- Added `gradle lintDebug` to the CI workflow in commit `f95314d7db0ede623138a8432b4f3b806082e158`. Inspect the resulting run for lint and build outcomes; do not mark lint passed until the full job completes.
+- Existing test coverage remains JVM-only; no physical-device or WebView JavaScript runtime coverage is claimed.
