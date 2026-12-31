@@ -76,10 +76,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - CI #137 passed Unit Tests, APK build and private artifact upload.
     - **Still required:** verify manifest merger output, Android 12+ backup/device-transfer behavior, camera/gallery permission and URI grants on physical devices, cancellation/repeated chooser lifecycle, and confirm no future library adds permissions or exported components. No physical-device test claimed.
 
-11. **Data privacy and local storage** — source inventory complete; persistence/deletion policy and WebView HTML safety remain release blockers.
+11. **Data privacy and local storage** — source inventory complete; contenteditable HTML execution risk hardened; retention/clear-data policy remains a release blocker.
     - App SharedPreferences store only sync/recovery metadata (installed version, pending URL/version/flag, last check timestamp/result). No auth tokens or password values were found in Android source logging or preferences. No logging/analytics calls were found in app source.
     - Apply snapshots are stored in the official website origin's WebView localStorage and include non-password/non-file form values, field IDs/names, checkbox state and scroll position. Password and file inputs are explicitly excluded. Snapshot/backup are removed only after a verified successful restore; conflict/partial/failed restore deliberately retains data to avoid loss. This means a failed recovery can retain personal form data until successful restore or user clears app/site data.
     - Set `android:allowBackup=false` in manifest (CI #137 passed), preventing Android app backup from copying private app data. This intentionally means pending recovery preferences are not restored through Android backup after reinstall/device migration.
+    - **New source hardening (commit `aadafe2f63b465305cc999364929315caf361ede`):** contenteditable snapshot save now captures `textContent`, and restore writes via `textContent`; it no longer serializes/restores executable `innerHTML`. Legacy snapshots whose `html` field contains markup are rendered as literal text, not interpreted as HTML. This reduces stored-XSS risk from snapshot data. CI verification is pending; this does not constitute a full JavaScript/WebView runtime test.
     - **Remaining blockers:** no in-app “clear saved recovery data” control or documented retention period; verify WebView localStorage deletion when app data is cleared/uninstalled; no multi-account/logout isolation model has been identified in the wrapper. Generic contenteditable snapshot stores `innerHTML` and restore assigns it to `innerHTML`; although the current published page has no static contenteditable fields, this must be changed to safe text-only restore or rigorously sanitized before any such field is used. No physical or multi-account tests claimed.
 
 12. **Web content trust and browser hardening** — explicit WebView local-file restrictions added; CI passed; runtime redirect/subresource/device validation remains.
@@ -306,3 +307,10 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - #166 remains SUCCESS (run ID `52874029313`). #165 remains FAILURE (run ID `52873978876`).
 - #167 validates CI tests and debug APK build only; it is not a production release and does not replace physical-device testing.
 - No final APK is approved or published.
+
+
+### CI status after #167 and privacy hardening
+- **#166 SUCCESS** — run ID `52874029313`; **#167 SUCCESS** — run ID `52874450497`. Both were inspected; their complete build-and-test jobs passed.
+- The latest verified inventory through #167 was 151 records: 128 Success, 23 Failure, no active/queued runs.
+- New privacy hardening commit `aadafe2f63b465305cc999364929315caf361ede` changes contenteditable snapshot handling from `innerHTML` to text-only `textContent`. Its CI run must be inspected before marking the change CI-verified.
+- Remaining item 11 blockers: user-visible clear-recovery-data control and an explicit retention policy, plus localStorage deletion/uninstall and account-isolation behavior verification. Device/browser validation remains required.
