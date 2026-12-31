@@ -236,36 +236,36 @@ internal fun RemoteControlScreen(onBack: () -> Unit) {
         if (connected) {
             Text("Remote Controls", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                RemoteButton("Power") { client.sendKey(RemoteKey.POWER) }
-                RemoteButton("Home") { client.sendKey(RemoteKey.HOME) }
-                RemoteButton("Back") { client.sendKey(RemoteKey.BACK) }
+                RemoteButton("Power", Modifier.weight(1f)) { client.sendKey(RemoteKey.POWER) }
+                RemoteButton("Home", Modifier.weight(1f)) { client.sendKey(RemoteKey.HOME) }
+                RemoteButton("Back", Modifier.weight(1f)) { client.sendKey(RemoteKey.BACK) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                RemoteButton("▲") { client.sendKey(RemoteKey.DPAD_UP) }
+                RemoteButton("▲", Modifier.weight(1f)) { client.sendKey(RemoteKey.DPAD_UP) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                RemoteButton("◀") { client.sendKey(RemoteKey.DPAD_LEFT) }
-                RemoteButton("OK") { client.sendKey(RemoteKey.DPAD_CENTER) }
-                RemoteButton("▶") { client.sendKey(RemoteKey.DPAD_RIGHT) }
+                RemoteButton("◀", Modifier.weight(1f)) { client.sendKey(RemoteKey.DPAD_LEFT) }
+                RemoteButton("OK", Modifier.weight(1f)) { client.sendKey(RemoteKey.DPAD_CENTER) }
+                RemoteButton("▶", Modifier.weight(1f)) { client.sendKey(RemoteKey.DPAD_RIGHT) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                RemoteButton("▼") { client.sendKey(RemoteKey.DPAD_DOWN) }
+                RemoteButton("▼", Modifier.weight(1f)) { client.sendKey(RemoteKey.DPAD_DOWN) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                RemoteButton("Vol +") { client.sendKey(RemoteKey.VOLUME_UP) }
-                RemoteButton("Mute") { client.sendKey(RemoteKey.VOLUME_MUTE) }
-                RemoteButton("Vol −") { client.sendKey(RemoteKey.VOLUME_DOWN) }
+                RemoteButton("Vol +", Modifier.weight(1f)) { client.sendKey(RemoteKey.VOLUME_UP) }
+                RemoteButton("Mute", Modifier.weight(1f)) { client.sendKey(RemoteKey.VOLUME_MUTE) }
+                RemoteButton("Vol −", Modifier.weight(1f)) { client.sendKey(RemoteKey.VOLUME_DOWN) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                RemoteButton("Play/Pause") { client.sendKey(RemoteKey.MEDIA_PLAY_PAUSE) }
-                RemoteButton("Input") { client.sendKey(RemoteKey.TV_INPUT) }
-                RemoteButton("Disconnect") { client.disconnect() }
+                RemoteButton("Play/Pause", Modifier.weight(1f)) { client.sendKey(RemoteKey.MEDIA_PLAY_PAUSE) }
+                RemoteButton("Input", Modifier.weight(1f)) { client.sendKey(RemoteKey.TV_INPUT) }
+                RemoteButton("Disconnect", Modifier.weight(1f)) { client.disconnect() }
             }
         }
     }
 }
 
 @Composable
-private fun RemoteButton(label: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.weight(1f)) { Text(label) }
+private fun RemoteButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier) { Text(label) }
 }
