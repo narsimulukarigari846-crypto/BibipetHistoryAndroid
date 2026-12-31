@@ -154,6 +154,24 @@ class UpdateSyncTest {
     }
 
     @Test
+    fun numericAutoApplyNeverDowngradesAndOpaqueVersionsRemainSupported() {
+        assertEquals(true, isVersionUpdateAvailable("63", "62"))
+        assertEquals(false, isVersionUpdateAvailable("62", "62"))
+        assertEquals(false, isVersionUpdateAvailable("61", "62"))
+        assertEquals(true, isVersionUpdateAvailable("20261231-test", "20261230-test"))
+        assertEquals(false, isVersionUpdateAvailable("20261231-test", "20261231-test"))
+        assertEquals(true, isVersionUpdateAvailable("63", null))
+        assertEquals(false, isVersionUpdateAvailable("తెలియదు", "62"))
+    }
+
+    @Test
+    fun autoApplyBlocksNumericDowngrade() {
+        assertEquals(false, shouldAutoApplyUpdate(
+            true, true, true, false, false, false, "61", "62"
+        ))
+    }
+
+    @Test
     fun acceptsOnlyOfficialHttpsOriginForWebViewNavigation() {
         assertEquals(true, isOfficialHttpsOrigin(
             "https://bibipet-history-live-free.onrender.com/new-page?x=1",
