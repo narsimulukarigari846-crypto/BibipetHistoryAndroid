@@ -209,5 +209,32 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Code commit: c2fb91fccf75c2b9be56fca9f3f23a23fc320e93.
 - Existing release path stops loading and destroys the WebView when AndroidView releases it and on Activity destruction; callback cleanup is handled in Activity destruction.
 - **Still blocked/device-required:** background/foreground transitions during network loads, rotation and process death, low-memory pressure, repeated navigation and long sessions, renderer process termination/recovery, large media pages, battery/CPU behavior, and memory profiling on supported physical devices.
-- Source review gap: WebView renderer-process termination recovery is not implemented. The current app has no explicit onRenderProcessGone recovery UI/recreation path. Treat this as release-blocking until safely implemented and tested, or until the product decision is documented.
+- Source review gap identified and addressed in source commit #155: an onRenderProcessGone handler removes/destroys the dead WebView, preserves durable recovery preferences and asks Compose to create a fresh WebView. CI #155 is still in progress at the latest inventory snapshot; physical renderer-crash/recreation testing remains blocked/device-required. A separate delayed-recovery-runnable cleanup gap on AndroidView/Activity release remains open.
 - No performance or memory benchmark is claimed from CI; the CI build/test workflow does not run Android instrumentation or physical-device profiling.
+
+
+### CI inventory refresh — 2026-12-31 (latest Actions API check)
+- Queried both GitHub Actions API pages. The API currently reports **139 workflow-run records** through run number #155.
+- Current observed totals: **120 Success, 18 Failure, 1 In Progress**. The only active run is **#155**, run ID **52870836660**, commit `866e08c4e7c62eddff7281e6f7e3ed8dffcce260`, title “Recover WebView after renderer process termination”. Its Unit Tests step was still running at the time of this check; do not mark #155 passed until its final conclusion and job steps are inspected.
+- Latest completed runs verified in this refresh:
+  - **#152 Success** — run ID `52870215918`, commit `381cd7ad836872ee65a62544980d64bc4c2b1be0`.
+  - **#153 Success** — run ID `52870261512`, commit `c2fb91fccf75c2b9be56fca9f3f23a23fc320e93`.
+  - **#154 Success** — run ID `52870272709`, commit `28b30a62b784c5981ce4bea1d45eae0ca48bb0ae`.
+  - Each of #152–#154 has one completed `build-and-test` job with no failed steps. #153 pauses/resumes WebView with Activity lifecycle; #154 records the lifecycle/performance audit.
+  - #152 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52870215918
+  - #153 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52870261512
+  - #154 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52870272709
+- **Run numbers absent from the current API listing (1–155):** 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55. Absence from the API listing does not prove deletion or reveal outcome. Do not classify these as failures or successes.
+- Historical failures remain **18** and must remain in the audit record; later green runs do not erase the historical results.
+- The #155 source change adds a WebView renderer-process-gone handler that destroys the dead WebView, increments a Compose generation to recreate it, preserves durable recovery preferences, and cancels its tracked delayed restore callback on renderer death/navigation. This is source-level handling only until CI finishes and physical-device crash/recreation testing is completed.
+- A further source-level lifecycle gap was identified: Activity/AndroidView release destroys the WebView, but the delayed recovery runnable is currently tracked inside the anonymous WebViewClient and is not explicitly cancelled from the shared `releaseWebView()` path. Track and resolve this before closing lifecycle audit item 14. Also verify asynchronous `evaluateJavascript` callbacks arriving after WebView release/Activity recreation.
+- Current run inventory is a snapshot; refresh again after #155 and the queue-update CI run complete.
+
+
+26. **WebView delayed callback and asynchronous result cleanup** — newly identified lifecycle sub-audit; release-blocking until fixed and verified.
+    - The WebViewClient tracks a delayed restore Runnable and cancels it on page navigation and renderer termination.
+    - The shared Activity `releaseWebView()` path stops loading and destroys the WebView but does not currently have access to/cancel the WebViewClient's tracked delayed restore Runnable.
+    - Review all `evaluateJavascript` callbacks and Activity/Compose state writes for callbacks that may arrive after WebView release, Activity destruction or generation replacement.
+    - Required: centralize callback ownership or expose an idempotent cancellation hook; cancel pending retries on AndroidView release and Activity destruction; guard callback results against stale WebView identity/generation and destroyed Activity; add JVM-testable policy tests and, where feasible, a WebView instrumentation test.
+    - Device-required: rotate, background/foreground, kill/restart and induce renderer termination while restore callbacks are pending. Verify no stale UI writes, duplicate restore, leaked Activity/WebView or loss of pending recovery.
+    - Status: **Open / source hardening and device validation required**.
