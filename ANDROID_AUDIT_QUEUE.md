@@ -235,9 +235,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - The WebViewClient tracks a delayed restore Runnable and cancels it on page navigation and renderer termination.
     - The shared Activity `releaseWebView()` path stops loading and destroys the WebView but does not currently have access to/cancel the WebViewClient's tracked delayed restore Runnable.
     - Review all `evaluateJavascript` callbacks and Activity/Compose state writes for callbacks that may arrive after WebView release, Activity destruction or generation replacement.
-    - Required: centralize callback ownership or expose an idempotent cancellation hook; cancel pending retries on AndroidView release and Activity destruction; guard callback results against stale WebView identity/generation and destroyed Activity; add JVM-testable policy tests and, where feasible, a WebView instrumentation test.
-    - Device-required: rotate, background/foreground, kill/restart and induce renderer termination while restore callbacks are pending. Verify no stale UI writes, duplicate restore, leaked Activity/WebView or loss of pending recovery.
-    - Status: **Open / source hardening and device validation required**.
+    - Source hardening committed: `384fc0d59437950184902df00aff80b90440061e` adds an idempotent Compose-owned cancellation hook for the WebViewClient's delayed restore Runnable and invokes it from AndroidView `onRelease` before releasing the WebView.
+    - Async-result guard committed: `773139a69821e3433e2744ab3bb8f2ee11491ce0` adds `shouldAcceptWebViewCallback` and checks current WebView identity plus Activity destruction state before processing both Apply-save and restore `evaluateJavascript` results.
+    - Regression test committed: `748fbee38e5d509efa8e64b153c9744a24e302ff` adds JVM coverage for current/stale WebView and live/destroyed Activity combinations.
+    - These commits triggered Android CI #161 and #162; at the latest API refresh both were queued. Do not mark source hardening CI-verified until both jobs complete and their steps are inspected.
+    - Device-required: rotate, background/foreground, kill/restart and induce renderer termination while restore callbacks are pending. Verify no stale UI writes, duplicate restore, leaked Activity/WebView or loss of pending recovery. The JVM policy test does not exercise actual Android WebView callbacks.
+    - Status: **Source hardening committed / CI pending / physical-device validation still blocked**.
 
 
 ### Verified CI #155–#157 completion
@@ -263,3 +266,10 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Full Actions API inventory now reports **143 records: 125 Success, 18 Failure, 0 active, 0 queued, 0 cancelled**. Historical failures remain in the record.
 - #159 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52872827408
 - This verifies CI tests and a debug APK build only, not physical-device testing or production signing.
+
+
+### Verified CI #160 and WebView callback hardening — 2026-12-31
+- **#160 SUCCESS** — run ID `52873104387`, commit `66405179b45b5e5abf39a065bde4e9e4e457b3f7`; https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52873104387
+- Inspected the complete `build-and-test` job: Java 17, Android SDK/package installation, Gradle, official icon fetch, Android unit tests, installable debug APK build, private CI artifact upload and cleanup all succeeded.
+- Latest Actions API refresh after the three item-26 source/test commits reports **146 records: 126 Success, 18 Failure, 2 Queued, 0 In Progress, 0 Cancelled**. #161 (run ID `52873654817`, source cancellation hook) and #162 (run ID `52873659633`, stale-callback policy/test) were queued at the time of inspection. Recheck both before recording final outcomes.
+- #160 success is CI-only validation; it does not establish device lifecycle behavior.
