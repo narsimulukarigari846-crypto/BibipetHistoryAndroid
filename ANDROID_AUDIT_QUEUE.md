@@ -113,10 +113,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - Verify behavior when Android System WebView or Chrome is disabled/outdated.
     - Check device rotation, low storage, battery restrictions and background execution limits.
 
-17. **Dependency and build supply-chain audit**
-    - Review direct/transitive dependencies, versions, repositories, licenses and known vulnerabilities.
-    - Check Gradle wrapper distribution integrity, plugin versions, reproducible build inputs and locked dependency resolution where practical.
-    - Ensure CI secrets are not printed, packaged or exposed to pull-request builds.
+17. **Dependency and build supply-chain audit** — version inventory/source review complete; CI action pinning applied; Gradle wrapper, dependency locking and vulnerability scan remain open.
+    - Android Gradle Plugin `8.7.0`; Kotlin Android/Compose plugins `2.0.21`; CI Gradle distribution `8.9`; Java `17`; compile/target SDK `35`, min SDK `26`.
+    - Direct libraries are declared with explicit versions: Compose BOM `2024.12.01`, Activity Compose `1.10.0`, Core KTX `1.15.0`, Lifecycle `2.8.7`, WorkManager `2.10.0`, WebKit `1.12.1`, OkHttp `4.12.0`, Coroutines `1.9.0`, JUnit `4.13.2`, org.json `20240303`. Transitive resolution is not locked and no dependency verification metadata/SBOM is present.
+    - **CI action pinning commit `0d1fcb7af57b86d3efa23b4babf0ddbb9d2264f2`:** replaced mutable major-version tags with full commit SHAs for checkout, setup-java, setup-android, Gradle setup-gradle (v4.4.3), and upload-artifact. The SHA values were resolved from the corresponding upstream v4 tags; CI must verify the workflow still runs.
+    - **Remaining blockers:** repository has no Gradle Wrapper or distribution checksum; CI installs Gradle 8.9 via setup-gradle. No dependency lockfiles, Gradle dependency-verification metadata, license/SBOM report, or automated vulnerability scan. Need verify direct and transitive dependency advisories and reproducible build inputs before release. No secrets are configured in this build workflow; permissions remain `contents: read`.
+    - **CI-only scope:** pinning prevents mutable action-tag drift but does not by itself prove upstream action code is vulnerability-free or guarantee reproducible APK bytes.
 
 18. **Automated test quality**
     - Add regression tests for every discovered bug and security boundary.
@@ -324,3 +326,7 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - **#171 IN PROGRESS** — run ID `52876529413`, commit `3ac1f0334d07a9e6d90cf3604dc9f572ce3463a6` (Recovery Clear UI and localStorage cleanup).
 - **#172 pending inspection** — source commit `203c74f6af4b4ec3b71f2d76f8ad2592f102812b` cancels delayed restore callbacks before user-requested clear; verify its Actions run and complete job before marking CI-verified.
 - Physical Android phone tests remain pending and are not represented as CI-passed. No final APK release is approved or published.
+
+
+### Supply-chain CI action pinning — 2026-12-31
+- Commit `0d1fcb7af57b86d3efa23b4babf0ddbb9d2264f2` pins all five third-party workflow actions to full upstream commit SHAs. Inspect the triggered CI run before marking this item CI-verified.
