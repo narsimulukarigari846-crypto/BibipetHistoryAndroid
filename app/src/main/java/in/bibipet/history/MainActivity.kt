@@ -205,6 +205,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
     var syncBusy by remember { mutableStateOf(false) }
     var updateReady by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var cancelPendingWebViewCallbacks by remember { mutableStateOf<(() -> Unit)?>(null) }
     var webViewGeneration by remember { mutableStateOf(0) }
     var savedUrl by remember { mutableStateOf(context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE).getString("sync_restore_url", BIBIPET_WEBSITE_URL) ?: BIBIPET_WEBSITE_URL) }
 
@@ -305,6 +306,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                     }
                     savedUrl = currentPageUrl
                     w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
+                        val activityDestroyed = (context as? Activity)?.isDestroyed == true
+                        if (!shouldAcceptWebViewCallback(webViewRef === w, activityDestroyed)) return@evaluateJavascript
                         if (saveResult == "\"saved\"") {
                             if (syncPrefs.getBoolean("sync_restore_pending", false)) {
                                 pendingApply = true
@@ -373,6 +376,13 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                     webViewClient = object : WebViewClient() {
                         private var restoreRunId = 0
                         private var pendingRestoreRunnable: Runnable? = null
+                        init {
+                            cancelPendingWebViewCallbacks = {
+                                pendingRestoreRunnable?.let(view::removeCallbacks)
+                                pendingRestoreRunnable = null
+                                restoreRunId++
+                            }
+                        }
 
                         override fun shouldOverrideUrlLoading(
                             view: WebView,
@@ -496,7 +506,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                                 fun restoreWithRetry(attempt: Int) {
                                     if (activeRestoreRun != restoreRunId || !isSameOfficialRestorePage(view.url, savedUrl, BIBIPET_WEBSITE_URL)) return
                                     view.evaluateJavascript(RESTORE_PAGE_STATE_JS) { restoreResult ->
-                                        if (activeRestoreRun != restoreRunId || !isSameOfficialRestorePage(view.url, savedUrl, BIBIPET_WEBSITE_URL)) return@evaluateJavascript
+                                        val activityDestroyed = (context as? Activity)?.isDestroyed == true
+                                        if (!shouldAcceptWebViewCallback(webViewRef === view, activityDestroyed) || activeRestoreRun != restoreRunId || !isSameOfficialRestorePage(view.url, savedUrl, BIBIPET_WEBSITE_URL)) return@evaluateJavascript
                                         val result = try { JSONObject(restoreResult ?: "{}") } catch (_: Exception) { JSONObject() }
                                         val restoreStatus = result.optString("status", "restore-error")
                                         val missing = result.optInt("missing", 0)
@@ -584,6 +595,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 }
             },
             onRelease = { released ->
+                cancelPendingWebViewCallbacks?.invoke()
+                cancelPendingWebViewCallbacks = null
                 if (webViewRef === released) webViewRef = null
                 (context as? MainActivity)?.releaseWebView(released)
             },
