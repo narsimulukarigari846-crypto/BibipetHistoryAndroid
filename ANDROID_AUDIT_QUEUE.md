@@ -151,9 +151,9 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Do not introduce paid services, deployment tiers or usage charges without explicit approval.
 
 24. **CI workflow completeness, coverage and reproducibility** — inventory updated through CI #151; substantial coverage gaps remain release-blocking.
-    - GitHub Actions REST API checked on 2026-12-31: **130 run records** currently exist, covering run numbers #11–#146. Latest run **#146 is In Progress**, run ID **52853602698**, commit **c8b8da6ad04ca4d67cf64e3f222465554c5cc3da**. URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52853602698. Previous run **#145 Success**, run ID **52853268073**, commit **5bc6cb27a93007890c8bcf6f3921d5289e42795c**.
+    - GitHub Actions REST API checked on 2026-12-31: **142 run records** currently exist, covering 142 records through run number #158. Latest run **#158 Success**, run ID **52872372694**, commit **e2e7151a87a5610564315b697cdbadb6df2ec6b8**. URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52872372694. The latest #158 `build-and-test` job and all listed steps (including unit tests, debug APK build and private artifact upload) completed successfully.
     - #145 job inspected: all steps Success — Checkout, Java 17, Android SDK setup/package install, Gradle 8.9, official icon fetch, `gradle testDebugUnitTest`, `gradle assembleDebug`, and private 7-day CI APK artifact upload. This is CI validation only, not physical-device or production-signed release validation.
-    - Of 135 API records, **117 Success and 18 Failure**; no in-progress, queued, cancelled or other statuses remained at the time of this update. Historical failures: #75, #76, #87–#97, #108, #111, #112, #114 and #122. Keep failure history intact; later successes do not erase original failures.
+    - Current full two-page Actions API inventory: **142 records = 124 Success, 18 Failure, 0 In Progress, 0 Queued, 0 Cancelled, 0 other**. Run-number gaps in the #1–#158 sequence remain #1–#10, #13, #14, #24, #26, #30 and #47 (16 absent records); absence does not prove deletion or outcome. Historical failures: #75, #76, #87–#97, #108, #111, #112, #114 and #122. Keep failure history intact; later successes do not erase original failures.
     - Run numbers absent from the current API inventory (1–151): **#1–#10, #13, #14, #24, #26, #30 and #47** (16 missing records). These are absent from the API response; deletion is only one possible explanation and cannot be proven from this inventory alone. Do not mark them as failed or successful.
     - Exactly one workflow file exists: `.github/workflows/main.yml`. It triggers on pushes to `main` with selected path filters and manual dispatch only; no `pull_request`, scheduled, tag/release or reusable workflow trigger is configured. Path filters include `app/**`, `gradle/**`, root `*.gradle.kts`, `gradle.properties`, this workflow and this queue.
     - Missing CI checks: Android Lint; Kotlin/static analysis; dependency vulnerability and license scan; dependency lock/SBOM; instrumentation or emulator UI tests; merged-manifest assertions; release variant and signing verification; APK checksum/signature provenance; test report retention; automated website/API parity check; PR validation.
@@ -245,3 +245,13 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - **#156 SUCCESS** — https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52871043345
 - **#157 SUCCESS** — https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52871067143
 - Each run has one completed `build-and-test` job and zero failed steps. This validates the CI unit-test and debug-APK build workflow only; physical-device testing remains outstanding.
+
+
+### Verified CI #158 and complete inventory refresh
+- Queried both pages of the GitHub Actions REST API (`per_page=100`, pages 1 and 2); all **142 returned run records** were included in the inventory calculation.
+- Current totals: **124 Success, 18 Failure, 0 In Progress, 0 Queued, 0 Cancelled, 0 other**. No workflow run is currently active or waiting in the returned inventory.
+- **#158 SUCCESS** — run ID `52872372694`, commit `e2e7151a87a5610564315b697cdbadb6df2ec6b8`, title “Record verified CI #155 through #157 success”. Its sole `build-and-test` job completed successfully; all listed steps passed, including Android unit tests, installable debug APK build, private CI artifact upload and post-job cleanup.
+- #155, #156 and #157 also remain successful. Historical 18 failures remain recorded; they are not erased by later green runs.
+- Run-number gaps through #158: #1–#10, #13, #14, #24, #26, #30 and #47 (16 absent records). API absence alone cannot establish whether those runs were deleted or what their outcomes were.
+- CI #158 is a debug CI build/test artifact only. No production-signed release or physical-device validation is established.
+- This queue update itself may trigger another run; refresh the Actions API after it appears and record its actual outcome rather than assuming success.
