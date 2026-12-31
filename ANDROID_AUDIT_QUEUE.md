@@ -215,7 +215,7 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 
 ### CI inventory refresh — 2026-12-31 (latest Actions API check)
 - Queried both GitHub Actions API pages. The API currently reports **140 workflow-run records** through run number #156.
-- Current observed totals: **120 Success, 18 Failure, 1 In Progress, 1 Queued**. **#155** is In Progress (run ID `52870836660`, commit `866e08c4e7c62eddff7281e6f7e3ed8dffcce260`, “Recover WebView after renderer process termination”); its Unit Tests step was still running at the last job inspection. **#156** is Queued (run ID `52871043345`, commit `c569ba5a9d22bb7407cb448782a7f699187e9855`, “Refresh CI inventory and expand WebView lifecycle audit”). Neither may be marked passed until its final conclusion and job steps are inspected.
+- Current observed totals after completion: **123 Success, 18 Failure, 0 In Progress, 0 Queued**. **#155 SUCCESS** (run ID `52870836660`, commit `866e08c4e7c62eddff7281e6f7e3ed8dffcce260`, “Recover WebView after renderer process termination”); **#156 SUCCESS** (run ID `52871043345`, commit `c569ba5a9d22bb7407cb448782a7f699187e9855`, “Refresh CI inventory and expand WebView lifecycle audit”); **#157 SUCCESS** (run ID `52871067143`, commit `de03295ae1489a6a8ea8e6d3826e86f93c9fc32b`, “Correct complete Actions inventory snapshot”). All three have a completed `build-and-test` job and no failed steps.
 - Latest completed runs verified in this refresh:
   - **#152 Success** — run ID `52870215918`, commit `381cd7ad836872ee65a62544980d64bc4c2b1be0`.
   - **#153 Success** — run ID `52870261512`, commit `c2fb91fccf75c2b9be56fca9f3f23a23fc320e93`.
@@ -228,7 +228,7 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Historical failures remain **18** and must remain in the audit record; later green runs do not erase the historical results.
 - The #155 source change adds a WebView renderer-process-gone handler that destroys the dead WebView, increments a Compose generation to recreate it, preserves durable recovery preferences, and cancels its tracked delayed restore callback on renderer death/navigation. This is source-level handling only until CI finishes and physical-device crash/recreation testing is completed.
 - A further source-level lifecycle gap was identified: Activity/AndroidView release destroys the WebView, but the delayed recovery runnable is currently tracked inside the anonymous WebViewClient and is not explicitly cancelled from the shared `releaseWebView()` path. Track and resolve this before closing lifecycle audit item 14. Also verify asynchronous `evaluateJavascript` callbacks arriving after WebView release/Activity recreation.
-- Current run inventory is a snapshot; refresh again after #155 and #156 complete. The inventory refresh itself has now triggered #156.
+- Current run inventory is a snapshot through #157. This queue update will trigger another CI run; refresh the inventory again after that run completes.
 
 
 26. **WebView delayed callback and asynchronous result cleanup** — newly identified lifecycle sub-audit; release-blocking until fixed and verified.
@@ -238,3 +238,10 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - Required: centralize callback ownership or expose an idempotent cancellation hook; cancel pending retries on AndroidView release and Activity destruction; guard callback results against stale WebView identity/generation and destroyed Activity; add JVM-testable policy tests and, where feasible, a WebView instrumentation test.
     - Device-required: rotate, background/foreground, kill/restart and induce renderer termination while restore callbacks are pending. Verify no stale UI writes, duplicate restore, leaked Activity/WebView or loss of pending recovery.
     - Status: **Open / source hardening and device validation required**.
+
+
+### Verified CI #155–#157 completion
+- **#155 SUCCESS** — https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52870836660
+- **#156 SUCCESS** — https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52871043345
+- **#157 SUCCESS** — https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52871067143
+- Each run has one completed `build-and-test` job and zero failed steps. This validates the CI unit-test and debug-APK build workflow only; physical-device testing remains outstanding.
