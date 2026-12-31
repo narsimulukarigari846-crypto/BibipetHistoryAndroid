@@ -201,3 +201,13 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Inspected all four Actions jobs. Each completed the Java/Android SDK/Gradle setup, official icon fetch, Unit Tests, Debug APK build, private 7-day CI artifact upload and cleanup successfully.
 - Inventory refreshed across both Actions API pages: 135 records; 117 Success, 18 Failure, zero active runs; 16 run numbers remain absent from the API listing. Absence does not prove deletion or outcome.
 - CI success is not physical-device validation or production release acceptance.
+
+
+### App lifecycle, memory and performance audit — 2026-12-31
+- Reviewed Activity/WebView lifecycle, Compose AndroidView ownership, WebView destruction, delayed recovery callbacks, and current build configuration.
+- Added Activity foreground/background handling: call WebView.onResume() from Activity.onResume() and WebView.onPause() from Activity.onPause(), so WebView rendering/timers pause when the app leaves the foreground and resume when it returns.
+- Code commit: c2fb91fccf75c2b9be56fca9f3f23a23fc320e93.
+- Existing release path stops loading and destroys the WebView when AndroidView releases it and on Activity destruction; callback cleanup is handled in Activity destruction.
+- **Still blocked/device-required:** background/foreground transitions during network loads, rotation and process death, low-memory pressure, repeated navigation and long sessions, renderer process termination/recovery, large media pages, battery/CPU behavior, and memory profiling on supported physical devices.
+- Source review gap: WebView renderer-process termination recovery is not implemented. The current app has no explicit onRenderProcessGone recovery UI/recreation path. Treat this as release-blocking until safely implemented and tested, or until the product decision is documented.
+- No performance or memory benchmark is claimed from CI; the CI build/test workflow does not run Android instrumentation or physical-device profiling.
