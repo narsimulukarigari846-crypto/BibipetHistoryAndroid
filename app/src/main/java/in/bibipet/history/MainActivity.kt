@@ -378,7 +378,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                         private var pendingRestoreRunnable: Runnable? = null
                         init {
                             cancelPendingWebViewCallbacks = {
-                                pendingRestoreRunnable?.let(view::removeCallbacks)
+                                pendingRestoreRunnable?.let { callback -> webViewRef?.removeCallbacks(callback) }
                                 pendingRestoreRunnable = null
                                 restoreRunId++
                             }
