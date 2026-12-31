@@ -214,8 +214,8 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 
 
 ### CI inventory refresh — 2026-12-31 (latest Actions API check)
-- Queried both GitHub Actions API pages. The API currently reports **139 workflow-run records** through run number #155.
-- Current observed totals: **120 Success, 18 Failure, 1 In Progress**. The only active run is **#155**, run ID **52870836660**, commit `866e08c4e7c62eddff7281e6f7e3ed8dffcce260`, title “Recover WebView after renderer process termination”. Its Unit Tests step was still running at the time of this check; do not mark #155 passed until its final conclusion and job steps are inspected.
+- Queried both GitHub Actions API pages. The API currently reports **140 workflow-run records** through run number #156.
+- Current observed totals: **120 Success, 18 Failure, 1 In Progress, 1 Queued**. **#155** is In Progress (run ID `52870836660`, commit `866e08c4e7c62eddff7281e6f7e3ed8dffcce260`, “Recover WebView after renderer process termination”); its Unit Tests step was still running at the last job inspection. **#156** is Queued (run ID `52871043345`, commit `c569ba5a9d22bb7407cb448782a7f699187e9855`, “Refresh CI inventory and expand WebView lifecycle audit”). Neither may be marked passed until its final conclusion and job steps are inspected.
 - Latest completed runs verified in this refresh:
   - **#152 Success** — run ID `52870215918`, commit `381cd7ad836872ee65a62544980d64bc4c2b1be0`.
   - **#153 Success** — run ID `52870261512`, commit `c2fb91fccf75c2b9be56fca9f3f23a23fc320e93`.
@@ -224,11 +224,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
   - #152 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52870215918
   - #153 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52870261512
   - #154 URL: https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52870272709
-- **Run numbers absent from the current API listing (1–155):** 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55. Absence from the API listing does not prove deletion or reveal outcome. Do not classify these as failures or successes.
+- **Run numbers absent from the current API listing (1–156):** #1–#10, #13, #14, #24, #26, #30 and #47 (16 missing records). Absence from the API listing does not prove deletion or reveal outcome. Do not classify these as failures or successes.
 - Historical failures remain **18** and must remain in the audit record; later green runs do not erase the historical results.
 - The #155 source change adds a WebView renderer-process-gone handler that destroys the dead WebView, increments a Compose generation to recreate it, preserves durable recovery preferences, and cancels its tracked delayed restore callback on renderer death/navigation. This is source-level handling only until CI finishes and physical-device crash/recreation testing is completed.
 - A further source-level lifecycle gap was identified: Activity/AndroidView release destroys the WebView, but the delayed recovery runnable is currently tracked inside the anonymous WebViewClient and is not explicitly cancelled from the shared `releaseWebView()` path. Track and resolve this before closing lifecycle audit item 14. Also verify asynchronous `evaluateJavascript` callbacks arriving after WebView release/Activity recreation.
-- Current run inventory is a snapshot; refresh again after #155 and the queue-update CI run complete.
+- Current run inventory is a snapshot; refresh again after #155 and #156 complete. The inventory refresh itself has now triggered #156.
 
 
 26. **WebView delayed callback and asynchronous result cleanup** — newly identified lifecycle sub-audit; release-blocking until fixed and verified.
