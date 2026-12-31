@@ -76,12 +76,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - CI #137 passed Unit Tests, APK build and private artifact upload.
     - **Still required:** verify manifest merger output, Android 12+ backup/device-transfer behavior, camera/gallery permission and URI grants on physical devices, cancellation/repeated chooser lifecycle, and confirm no future library adds permissions or exported components. No physical-device test claimed.
 
-11. **Data privacy and local storage** — source hardening in progress; explicit user clear control implemented; retention semantics documented; runtime/storage isolation checks remain release blockers.
+11. **Data privacy and local storage** — source hardening and explicit user clear control CI-verified; retention semantics documented; runtime/storage isolation checks remain release blockers.
     - App SharedPreferences store sync/recovery metadata (installed version, pending URL/version/flag, last check timestamp/result). Password and file input values are excluded from Apply snapshots. No auth tokens or password values were found in Android source preferences/logging, and no analytics calls were found in app source.
     - Apply snapshots are stored in the official website origin's WebView localStorage and contain non-password/non-file form values, field IDs/names, checkbox state and scroll position. Primary/backup are removed after a verified successful restore; conflict, partial or failed restore deliberately retains them to avoid silent data loss.
     - **Retention policy:** recovery snapshots remain only until verified successful restore or explicit user action through **Recovery Clear**. There is no time-based expiry, because silently expiring an unfinished recovery could destroy user-entered form data. The clear action is irreversible and is confirmed in an AlertDialog.
     - **Clear control commit `3ac1f0334d07a9e6d90cf3604dc9f572ce3463a6`:** added Recovery Clear; it is restricted to the official HTTPS origin, removes only `__bibipet_sync_snapshot`, `__bibipet_sync_snapshot_backup`, `__bibipet_sync_restore_complete` and Android pending-recovery metadata, and verifies localStorage removals. It explicitly leaves visitor details and unrelated website data untouched. **CI #171 SUCCESS** — run ID `52876529413`; complete job, unit tests, debug APK build and private artifact upload passed.
-    - **Callback race hardening commit `203c74f6af4b4ec3b71f2d76f8ad2592f102812b`:** cancels pending/delayed restore callbacks and invalidates the active restore run before clearing data, preventing a stale restore callback from acting on the cleared snapshot. CI #172 is pending.
+    - **Callback race hardening commit `203c74f6af4b4ec3b71f2d76f8ad2592f102812b`:** cancels pending/delayed restore callbacks and invalidates the active restore run before clearing data, preventing a stale restore callback from acting on the cleared snapshot. CI #172 SUCCESS.
     - **Contenteditable hardening commit `aadafe2f63b465305cc999364929315caf361ede`:** save and restore use `textContent`, not executable `innerHTML`. CI #169 passed.
     - **Backup policy:** `android:allowBackup=false` prevents Android app backup from copying private app data; pending recovery is not expected to migrate via Android backup.
     - **Still required:** verify WebView localStorage deletion on Android app-data clear/uninstall, confirm no account-switch/logout can reuse a previous account's snapshot (no account-bound snapshot identity is implemented in the wrapper), and execute browser/WebView storage quota, clear-failure and restore-conflict tests. No physical-device or multi-account runtime tests claimed.
@@ -116,14 +116,14 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 17. **Dependency and build supply-chain audit** — version inventory/source review complete; CI action pinning applied; Gradle wrapper, dependency locking and vulnerability scan remain open.
     - Android Gradle Plugin `8.7.0`; Kotlin Android/Compose plugins `2.0.21`; CI Gradle distribution `8.9`; Java `17`; compile/target SDK `35`, min SDK `26`.
     - Direct libraries are declared with explicit versions: Compose BOM `2024.12.01`, Activity Compose `1.10.0`, Core KTX `1.15.0`, Lifecycle `2.8.7`, WorkManager `2.10.0`, WebKit `1.12.1`, OkHttp `4.12.0`, Coroutines `1.9.0`, JUnit `4.13.2`, org.json `20240303`. Transitive resolution is not locked and no dependency verification metadata/SBOM is present.
-    - **CI action pinning commit `0d1fcb7af57b86d3efa23b4babf0ddbb9d2264f2`:** replaced mutable major-version tags with full commit SHAs for checkout, setup-java, setup-android, Gradle setup-gradle (v4.4.3), and upload-artifact. The SHA values were resolved from the corresponding upstream v4 tags; **CI #174 is in progress** to verify the pinned workflow still runs.
+    - **CI action pinning commit `0d1fcb7af57b86d3efa23b4babf0ddbb9d2264f2`:** replaced mutable major-version tags with full commit SHAs for checkout, setup-java, setup-android, Gradle setup-gradle (v4.4.3), and upload-artifact. The SHA values were resolved from the corresponding upstream v4 tags; **CI #174 SUCCESS** to verify the pinned workflow still runs.
     - **Remaining blockers:** repository has no Gradle Wrapper or distribution checksum; CI installs Gradle 8.9 via setup-gradle. No dependency lockfiles, Gradle dependency-verification metadata, license/SBOM report, or automated vulnerability scan. Need verify direct and transitive dependency advisories and reproducible build inputs before release. No secrets are configured in this build workflow; permissions remain `contents: read`.
     - **CI-only scope:** pinning prevents mutable action-tag drift but does not by itself prove upstream action code is vulnerability-free or guarantee reproducible APK bytes.
 
 18. **Automated test quality** — JVM regression coverage exists for sync parsing, navigation/bridge policies and callback lifecycle policy; Android lint added to CI; instrumentation/E2E and JavaScript runtime coverage remain release blockers.
     - Current unit-test suite contains `UpdateSyncTest.kt` and `WebViewCallbackPolicyTest.kt`; no `app/src/androidTest` instrumentation suite is present.
     - Existing tests cover trusted/untrusted origins, external navigation schemes, version response parsing/status/size limits, restore completion policy, retry limits and stale WebView callback policy.
-    - **CI change commit `f95314d7db0ede623138a8432b4f3b806082e158`:** added a dedicated `gradle lintDebug` step between JVM tests and APK build. **CI #176 is queued**; inspect lint output and fix any source or manifest findings before marking it passed.
+    - **CI change commit `f95314d7db0ede623138a8432b4f3b806082e158`:** added a dedicated `gradle lintDebug` step between JVM tests and APK build. **CI #176 SUCCESS**; inspect lint output and fix any source or manifest findings before marking it passed.
     - **Remaining blockers:** no instrumented WebView tests, no browser execution of embedded snapshot JavaScript, no physical-device/E2E tests, no coverage report or mutation testing, and no verified tests for storage clear failures, snapshot conflict/recovery interruption or account switching. Keep these as unverified until suitable test harness/device coverage exists.
 
 19. **Crash, diagnostics and observability**
@@ -329,11 +329,21 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 
 
 ### Supply-chain CI action pinning — 2026-12-31
-- Commit `0d1fcb7af57b86d3efa23b4babf0ddbb9d2264f2` pins all five third-party workflow actions to full upstream commit SHAs. Inspect the triggered CI run before marking this item CI-verified.
+- Commit `0d1fcb7af57b86d3efa23b4babf0ddbb9d2264f2` pins all five third-party workflow actions to full upstream commit SHAs. **CI #174 SUCCESS**; pinned workflow executed successfully.
 
 
 ### Automated test quality work — 2026-12-31
-- Added `gradle lintDebug` to the CI workflow in commit `f95314d7db0ede623138a8432b4f3b806082e158`. Inspect the resulting run for lint and build outcomes; do not mark lint passed until the full job completes.
+- Added `gradle lintDebug` to the CI workflow in commit `f95314d7db0ede623138a8432b4f3b806082e158`. **CI #176 SUCCESS**; unit tests, lint, debug APK build and artifact upload all passed.
 - Existing test coverage remains JVM-only; no physical-device or WebView JavaScript runtime coverage is claimed.
 
 - **#171 SUCCESS** — run ID `52876529413`; complete build-and-test job, Android unit tests, debug APK build and private CI artifact upload passed. Recovery Clear UI is CI-verified only; WebView storage deletion and lifecycle behavior still need runtime/device validation.
+
+### CI verification #172–#178 — 2026-12-31
+- **#172 SUCCESS** — run ID `52876626575`; callback race hardening build and tests passed.
+- **#173 SUCCESS** — run ID `52876653003`; audit documentation update build and tests passed.
+- **#174 SUCCESS** — run ID `52876727582`; SHA-pinned workflow build and tests passed.
+- **#175 SUCCESS** — run ID `52876741005`; supply-chain audit documentation build and tests passed.
+- **#176 SUCCESS** — run ID `52876776184`; unit tests, Android lint, APK build and artifact upload passed.
+- **#177 SUCCESS** — run ID `52876788670`; test-quality documentation build and lint passed.
+- **#178 SUCCESS** — run ID `52876815504`; CI status documentation build and lint passed.
+- All seven complete jobs were independently inspected. This is CI evidence only, not physical-device validation.
