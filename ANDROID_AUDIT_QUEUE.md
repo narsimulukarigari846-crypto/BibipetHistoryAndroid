@@ -286,3 +286,14 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Existing historical failure IDs remain preserved: #75, #76, #87–#97, #108, #111, #112, #114 and #122. New #161–#164 raise the failure total from 18 to 22. Later successes do not erase failure history.
 - API run-number gaps remain #1–#10, #13, #14, #24, #26, #30 and #47 (16 absent records); absence does not prove deletion or outcome. These are not active/pending runs.
 - **User review focus:** inspect #161–#164 and the line-381 callback-cancellation implementation before treating item 26 as passed. The queue also retains separate physical-device-required validations and other release blockers. No final APK is approved or published.
+
+
+### Verified CI #165–#166 — callback cancellation fix (2026-12-31)
+- **#165 FAILURE** — run ID `52873978876`, commit `13f160f0ec75d1e8f8071da2ad7ae49ae0001c23`; https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52873978876
+- Inspected the completed `build-and-test` job log. Kotlin compilation failed at `MainActivity.kt:381:57` (cannot infer callback parameter type) and `:381:61` (unresolved reference `view`). Unit-test step failed before tests could run; APK build and artifact upload were skipped.
+- **#166 SUCCESS** — run ID `52874029313`, commit `7c04ad5d7b976432b808cc6d7bd5fc27d13d8526`; https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52874029313
+- Inspected the completed `build-and-test` job: Java 17 setup, Android SDK configuration/package install, Gradle, official icon fetch, Android unit tests, installable debug APK build, private CI artifact upload and cleanup all succeeded.
+- The #166 source fix resolves the Kotlin compile issue sufficiently for the full CI job to pass. Treat the callback cancellation implementation as **CI-verified**, not physically device-verified.
+- Item 26 remains **source hardening + JVM/CI verified / physical-device validation blocked**. Rotation, process death, background/foreground and renderer-termination tests with callbacks pending still require real-device validation.
+- CI inventory through #166: **150 returned workflow-run records: 127 Success, 23 Failure, 0 In Progress, 0 Queued, 0 Cancelled**. Historical failures remain in the inventory and are not erased by later successes. This count is a snapshot of the API records retrieved at this time.
+- No final APK is approved or published; #166's APK is a private CI artifact only.
