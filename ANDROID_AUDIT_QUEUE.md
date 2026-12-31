@@ -297,3 +297,12 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - Item 26 remains **source hardening + JVM/CI verified / physical-device validation blocked**. Rotation, process death, background/foreground and renderer-termination tests with callbacks pending still require real-device validation.
 - CI inventory through #166: **150 returned workflow-run records: 127 Success, 23 Failure, 0 In Progress, 0 Queued, 0 Cancelled**. Historical failures remain in the inventory and are not erased by later successes. This count is a snapshot of the API records retrieved at this time.
 - No final APK is approved or published; #166's APK is a private CI artifact only.
+
+
+### Verified CI #167 SUCCESS — 2026-12-31
+- **#167 SUCCESS** — run ID `52874450497`, commit `812341a7053401e6cbb0ade2e6d9f6d8b36a637c`; https://github.com/narsimulukarigari846-crypto/BibipetHistoryAndroid/actions/runs/52874450497
+- Inspected the completed `build-and-test` job. Java 17, Android SDK configuration/package installation, Gradle, official icon fetch, Android unit tests, installable debug APK build, private CI artifact upload and cleanup all succeeded.
+- CI inventory through #167: **151 returned workflow-run records: 128 Success, 23 Failure, 0 In Progress, 0 Queued, 0 Cancelled**. Historical failures remain in the record; later successes do not erase them.
+- #166 remains SUCCESS (run ID `52874029313`). #165 remains FAILURE (run ID `52873978876`).
+- #167 validates CI tests and debug APK build only; it is not a production release and does not replace physical-device testing.
+- No final APK is approved or published.
