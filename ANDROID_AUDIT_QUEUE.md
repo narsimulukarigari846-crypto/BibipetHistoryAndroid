@@ -126,10 +126,10 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
     - **CI change commit `f95314d7db0ede623138a8432b4f3b806082e158`:** added a dedicated `gradle lintDebug` step between JVM tests and APK build. **CI #176 SUCCESS**; inspect lint output and fix any source or manifest findings before marking it passed.
     - **Remaining blockers:** no instrumented WebView tests, no browser execution of embedded snapshot JavaScript, no physical-device/E2E tests, no coverage report or mutation testing, and no verified tests for storage clear failures, snapshot conflict/recovery interruption or account switching. Keep these as unverified until suitable test harness/device coverage exists.
 
-19. **Crash, diagnostics and observability**
-    - Ensure errors are actionable without exposing personal data, tokens, URLs with sensitive query values or form contents.
-    - Provide a safe way to capture diagnostic details for user-reported failures.
-    - Verify diagnostic collection is opt-in or appropriately disclosed; do not add paid monitoring.
+19. **Crash, diagnostics and observability** — privacy-safe user-facing error messages hardened; crash capture/export and device validation remain open.
+    - **Source hardening commit `a1481558f63f1bc9d0bb9eefb988053f5fa494cd`:** replaced raw exception-message interpolation in both Sync failure UI paths with a generic actionable network/retry message. This avoids displaying exception strings that could contain sensitive URL/query or backend details. CI verification is pending.
+    - The app currently has no third-party analytics or paid crash-monitoring integration. Keep this privacy-minimal default; do not introduce remote telemetry without explicit user consent and a clear disclosure.
+    - **Remaining blockers:** no structured, user-exportable diagnostic report; no crash/ANR capture; no physical-device fault-injection or lifecycle crash tests. If diagnostics are added, collect only app version, Android/WebView versions, coarse error category and timestamps; exclude form contents, tokens, full URLs/query strings and personal identifiers.
 
 20. **Remote-control / IR feature audit**
     - Verify supported device/brand claims match actual implemented code profiles.
@@ -347,3 +347,6 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 - **#177 SUCCESS** — run ID `52876788670`; test-quality documentation build and lint passed.
 - **#178 SUCCESS** — run ID `52876815504`; CI status documentation build and lint passed.
 - All seven complete jobs were independently inspected. This is CI evidence only, not physical-device validation.
+
+### Privacy-safe error messaging — 2026-12-31
+- Commit `a1481558f63f1bc9d0bb9eefb988053f5fa494cd` removes raw exception messages from the two Sync failure UI paths. CI verification is pending; no personal data or URL query values should be surfaced through these generic error strings.
