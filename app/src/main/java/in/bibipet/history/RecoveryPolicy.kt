@@ -22,7 +22,23 @@ internal fun shouldAutoApplyUpdate(
 ): Boolean = isOfficialPage && pageFullyLoaded && liveVersionVerified &&
     !hasPendingRecovery && !busy && !restoreInProgress &&
     !latestVersion.isNullOrBlank() && latestVersion != "తెలియదు" &&
-    latestVersion != installedVersion
+    isVersionUpdateAvailable(latestVersion, installedVersion)
+
+/**
+ * Numeric website versions are monotonic: never auto-apply an older release.
+ * Opaque release identifiers retain the existing change-detection behavior.
+ */
+internal fun isVersionUpdateAvailable(latestVersion: String, installedVersion: String?): Boolean {
+    if (latestVersion.isBlank() || latestVersion == "తెలియదు") return false
+    if (installedVersion.isNullOrBlank() || installedVersion == "తెలియదు") return true
+    val latestNumber = latestVersion.toLongOrNull()
+    val installedNumber = installedVersion.toLongOrNull()
+    return if (latestNumber != null && installedNumber != null) {
+        latestNumber > installedNumber
+    } else {
+        latestVersion != installedVersion
+    }
+}
 
 /** Accept only the configured HTTPS origin, with no user-info or nonstandard port. */
 internal fun isOfficialHttpsOrigin(candidateUrl: String?, officialUrl: String): Boolean {
