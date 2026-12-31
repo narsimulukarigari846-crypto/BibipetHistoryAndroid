@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -235,6 +236,9 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
     }
     var syncBusy by remember { mutableStateOf(false) }
     var updateReady by remember { mutableStateOf(false) }
+    var liveVersionVerified by remember { mutableStateOf(false) }
+    var pageFullyLoaded by remember { mutableStateOf(false) }
+    var autoApplyAttemptedVersion by remember { mutableStateOf("") }
     var showClearRecoveryDialog by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var cancelPendingWebViewCallbacks by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -251,6 +255,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 }
             }
             latestVersion = result.ifBlank { "తెలియదు" }
+            liveVersionVerified = result.isNotBlank()
             val startupPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
             val startupRecoveryPending = startupPrefs.getBoolean("sync_restore_pending", false)
             if (installedVersion.isBlank() && result.isNotBlank() && !startupRecoveryPending) {
@@ -264,7 +269,90 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             lastSyncTime = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
             status = if (updateReady) "కొత్త వెర్షన్ సిద్ధంగా ఉంది. Sync నొక్కి నిర్ధారించండి." else "తాజా వెర్షన్ చెక్ పూర్తయింది"
         } catch (_: Exception) {
+            liveVersionVerified = false
             status = "Sync విఫలమైంది. Internet కనెక్షన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."
+        }
+    }
+
+    fun startSafeApply(automatic: Boolean) {
+        val w = webViewRef ?: return
+        val hasPendingRecovery = syncPrefs.getBoolean("sync_restore_pending", false)
+        if (automatic && !shouldAutoApplyUpdate(
+                isOfficialPage = isOfficialHttpsOrigin(w.url, BIBIPET_WEBSITE_URL),
+                pageFullyLoaded = pageFullyLoaded && w.progress == 100,
+                liveVersionVerified = liveVersionVerified,
+                hasPendingRecovery = hasPendingRecovery,
+                busy = syncBusy || pendingApply,
+                restoreInProgress = restoreInProgress,
+                latestVersion = latestVersion,
+                installedVersion = installedVersion
+            )) return
+        if (hasPendingRecovery) {
+            if (automatic) return
+            pendingApply = true
+            restoreInProgress = false
+            status = "మునుపటి Recovery ఇంకా Pending‌లో ఉంది. పాత Snapshot‌ను అలాగే ఉంచి Restore‌ను మళ్లీ ప్రారంభిస్తున్నాం…"
+            val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
+            if (isOfficialHttpsOrigin(recoveryUrl, BIBIPET_WEBSITE_URL)) {
+                savedUrl = recoveryUrl
+                w.loadUrl(recoveryUrl)
+            } else {
+                status = "Pending Snapshot భద్రంగా ఉంది; Recovery URL చెల్లుబాటు కాలేదు. Snapshot‌ను మార్చలేదు."
+            }
+            return
+        }
+        val currentPageUrl = w.url ?: return
+        if (!isOfficialHttpsOrigin(currentPageUrl, BIBIPET_WEBSITE_URL) || w.progress != 100) {
+            if (!automatic) status = "భద్రత కోసం పూర్తిగా లోడ్ అయిన అధికారిక Bibipet History పేజీలో మాత్రమే Apply చేయగలం."
+            return
+        }
+        if (syncPrefs.getBoolean("sync_restore_pending", false)) return
+        savedUrl = currentPageUrl
+        w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
+            val activityDestroyed = hostActivity?.isDestroyed == true
+            if (!shouldAcceptWebViewCallback(webViewRef === w, activityDestroyed)) return@evaluateJavascript
+            if (saveResult == "\\\"saved\\\"") {
+                if (syncPrefs.getBoolean("sync_restore_pending", false)) {
+                    pendingApply = true
+                    restoreInProgress = false
+                    status = "ఇప్పటికే ఉన్న Pending Snapshot‌ను మార్చలేదు. దానినే Restore చేయడానికి మళ్లీ ప్రయత్నించండి."
+                    return@evaluateJavascript
+                }
+                val pendingSaved = syncPrefs.edit()
+                    .putString("sync_restore_url", savedUrl)
+                    .putString("sync_restore_target_version", latestVersion)
+                    .putBoolean("sync_restore_pending", true)
+                    .commit()
+                if (pendingSaved) {
+                    pendingApply = true
+                    status = if (automatic) "కొత్త వెర్షన్ స్వయంచాలకంగా వర్తిస్తోంది. Recovery వివరాలు భద్రపరిచాం…" else "ఫారమ్ వివరాలు, Pending Recovery సమాచారం భద్రంగా సేవ్ అయ్యాయి. తాజా పేజీ తెరుస్తోంది…"
+                    w.reload()
+                } else {
+                    pendingApply = false
+                    status = "Snapshot సేవ్ అయింది కానీ Pending Recovery సమాచారం నిల్వ కాలేదు. పేజీ రీలోడ్ చేయలేదు; Snapshot అలాగే ఉంది."
+                }
+            } else {
+                pendingApply = false
+                status = if (saveResult == "\\\"snapshot-conflict\\\"") "Primary, Backup Snapshot‌లలో విభేదం ఉంది. ఏ కాపీని తొలగించలేదు; Recovery‌ను పరిశీలించండి." else "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
+            }
+        }
+    }
+
+    LaunchedEffect(latestVersion, installedVersion, liveVersionVerified, pageFullyLoaded, updateReady, webViewRef) {
+        val w = webViewRef ?: return@LaunchedEffect
+        if (autoApplyAttemptedVersion != latestVersion &&
+            shouldAutoApplyUpdate(
+                isOfficialPage = isOfficialHttpsOrigin(w.url, BIBIPET_WEBSITE_URL),
+                pageFullyLoaded = pageFullyLoaded && w.progress == 100,
+                liveVersionVerified = liveVersionVerified,
+                hasPendingRecovery = syncPrefs.getBoolean("sync_restore_pending", false),
+                busy = syncBusy || pendingApply,
+                restoreInProgress = restoreInProgress,
+                latestVersion = latestVersion,
+                installedVersion = installedVersion
+            )) {
+            autoApplyAttemptedVersion = latestVersion
+            startSafeApply(automatic = true)
         }
     }
 
@@ -275,6 +363,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 val hasPendingRecovery = prefs.getBoolean("sync_restore_pending", false)
                 if (workerVersion.isNotBlank()) {
                     latestVersion = workerVersion
+                    liveVersionVerified = prefs.getBoolean("last_check_ok", false)
                     updateReady = hasPendingRecovery || workerVersion != installedVersion
                 } else if (hasPendingRecovery) {
                     updateReady = true
@@ -339,58 +428,8 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             if (updateReady) {
                 TextButton(
                     colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
-                    onClick = {
-                    val w = webViewRef ?: return@TextButton
-                    val syncPrefs = context.getSharedPreferences("bibipet_sync_state", Context.MODE_PRIVATE)
-                    if (syncPrefs.getBoolean("sync_restore_pending", false)) {
-                        pendingApply = true
-                        restoreInProgress = false
-                        status = "మునుపటి Recovery ఇంకా Pending‌లో ఉంది. పాత Snapshot‌ను అలాగే ఉంచి Restore‌ను మళ్లీ ప్రారంభిస్తున్నాం…"
-                        val recoveryUrl = syncPrefs.getString("sync_restore_url", BIBIPET_WEBSITE_URL).orEmpty()
-                        if (isOfficialHttpsOrigin(recoveryUrl, BIBIPET_WEBSITE_URL)) {
-                            savedUrl = recoveryUrl
-                            w.loadUrl(recoveryUrl)
-                        } else {
-                            status = "Pending Snapshot భద్రంగా ఉంది; Recovery URL చెల్లుబాటు కాలేదు. Snapshot‌ను మార్చలేదు."
-                        }
-                        return@TextButton
-                    }
-                    restoreInProgress = false
-                    val currentPageUrl = w.url ?: BIBIPET_WEBSITE_URL
-                    if (!isOfficialHttpsOrigin(currentPageUrl, BIBIPET_WEBSITE_URL)) {
-                        status = "భద్రత కోసం Bibipet History అధికారిక వెబ్‌సైట్ పేజీలకే Sync పరిమితం చేయబడింది."
-                        return@TextButton
-                    }
-                    savedUrl = currentPageUrl
-                    w.evaluateJavascript(SAVE_PAGE_STATE_JS) { saveResult ->
-                        val activityDestroyed = hostActivity?.isDestroyed == true
-                        if (!shouldAcceptWebViewCallback(webViewRef === w, activityDestroyed)) return@evaluateJavascript
-                        if (saveResult == "\"saved\"") {
-                            if (syncPrefs.getBoolean("sync_restore_pending", false)) {
-                                pendingApply = true
-                                restoreInProgress = false
-                                status = "ఇప్పటికే ఉన్న Pending Snapshot‌ను మార్చలేదు. దానినే Restore చేయడానికి మళ్లీ ప్రయత్నించండి."
-                                return@evaluateJavascript
-                            }
-                            val pendingSaved = syncPrefs.edit()
-                                .putString("sync_restore_url", savedUrl)
-                                .putString("sync_restore_target_version", latestVersion)
-                                .putBoolean("sync_restore_pending", true)
-                                .commit()
-                            if (pendingSaved) {
-                                pendingApply = true
-                                status = "ఫారమ్ వివరాలు, Pending Recovery సమాచారం భద్రంగా సేవ్ అయ్యాయి. తాజా పేజీ తెరుస్తోంది…"
-                                w.reload()
-                            } else {
-                                pendingApply = false
-                                status = "Snapshot సేవ్ అయింది కానీ Pending Recovery సమాచారం నిల్వ కాలేదు. పేజీ రీలోడ్ చేయలేదు; Snapshot అలాగే ఉంది."
-                            }
-                        } else {
-                            pendingApply = false
-                            status = if (saveResult == "\"snapshot-conflict\"") "Primary, Backup Snapshot‌లలో విభేదం ఉంది. ఏ కాపీని తొలగించలేదు; Recovery‌ను పరిశీలించండి." else "ఫారమ్ వివరాలను భద్రపరచలేకపోయాం. పేజీ రీలోడ్ చేయలేదు; మళ్లీ ప్రయత్నించండి."
-                        }
-                    }
-                }) { Text("Apply") }
+                    onClick = { startSafeApply(automatic = false) }
+                ) { Text("Apply") }
             }
             TextButton(
                 colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
@@ -585,6 +624,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
 
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                             super.onPageStarted(view, url, favicon)
+                            pageFullyLoaded = false
                             // Defense in depth for redirects or form navigations not surfaced to shouldOverrideUrlLoading.
                             if (!isOfficialHttpsOrigin(url, BIBIPET_WEBSITE_URL)) {
                                 view.stopLoading()
@@ -609,6 +649,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                         }
 
                         override fun onPageFinished(view: WebView, url: String) {
+                            pageFullyLoaded = isOfficialHttpsOrigin(url, BIBIPET_WEBSITE_URL) && isOfficialHttpsOrigin(view.url, BIBIPET_WEBSITE_URL)
                             if (isOfficialHttpsOrigin(url, BIBIPET_WEBSITE_URL)) {
                                 // Android WebView fallback: keep the site menu operable even if the
                                 // page's own menu listener failed to attach during startup.
