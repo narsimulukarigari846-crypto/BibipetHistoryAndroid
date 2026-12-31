@@ -350,3 +350,11 @@ Status: audit in progress. Do not publish a final APK until every release-blocki
 
 ### Privacy-safe error messaging — 2026-12-31
 - Commit `a1481558f63f1bc9d0bb9eefb988053f5fa494cd` removes raw exception messages from the two Sync failure UI paths. CI verification is pending; no personal data or URL query values should be surfaced through these generic error strings.
+
+
+### Physical Android test #1 — first launch and interaction findings (2026-12-31)
+- User confirmed the app is installed and opened it on a physical Android phone. The website rendered, but this test is **NOT PASS** because the user reported: navigation/menu buttons unresponsive; name/photo capture flow not behaving as expected; photo upload not working; app exit/back behavior not working; welcome horse animation travels out of alignment with the rounded loader card; and the native app theme needs refinement.
+- Android source commit `688064634c2425bccb11bc8c4bb0d4cb9e48ecab`: Back now navigates WebView history when available and otherwise finishes the Activity; file chooser now uses the website's `FileChooserParams` selection mode and image intent while retaining the camera option; native toolbar/status styling changed to a heritage forest-green, parchment and antique-gold palette. **CI #182 is pending inspection** — run ID `52878060698`.
+- Website source commit `aea8488ec430e629ee0ad8518c66a366b595f714`: mobile menu now updates its expanded state, closes on link/Escape/desktop resize, and has touch-sized controls; welcome horse animation now calculates travel distance from the actual runway width rather than a fixed card-width estimate. This is a source change only; verify the live Render deployment before treating it as available on the phone.
+- **Retest required after the Android CI build is available:** menu open/close and every nav link; name+photo flow; gallery single/multiple selection and camera capture; photo upload success/failure feedback; Back navigation and exit from the home page; welcome horse alignment at narrow and wide screen sizes; toolbar readability and theme. Also inspect WebView console/network failures if any control still does not respond.
+- The current physical test remains **FAILED / fixes pending retest**. CI cannot prove touch, camera, gallery, upload or animation behavior on the handset. No final APK is approved or published.
