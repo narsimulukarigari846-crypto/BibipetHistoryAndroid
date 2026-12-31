@@ -240,6 +240,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
     var pageFullyLoaded by remember { mutableStateOf(false) }
     var autoApplyAttemptedVersion by remember { mutableStateOf("") }
     var showClearRecoveryDialog by remember { mutableStateOf(false) }
+    var showRemote by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var cancelPendingWebViewCallbacks by remember { mutableStateOf<(() -> Unit)?>(null) }
     var webViewGeneration by remember { mutableStateOf(0) }
@@ -425,6 +426,10 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
                 syncBusy = true
                 status = "తాజా వెర్షన్ పరిశీలిస్తోంది…"
             }) { Text(if (syncBusy) "Checking…" else "Sync") }
+            TextButton(
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
+                onClick = { showRemote = true }
+            ) { Text("Remote") }
             if (updateReady) {
                 TextButton(
                     colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFE6C58B)),
@@ -490,6 +495,9 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             modifier = Modifier.fillMaxWidth().background(Color(0xFFE9DFCE)).padding(horizontal = 12.dp, vertical = 7.dp),
             style = MaterialTheme.typography.labelSmall
         )
+        if (showRemote) {
+            RemoteControlScreen(onBack = { showRemote = false })
+        } else {
         androidx.compose.runtime.key(webViewGeneration) {
         AndroidView(
             factory = {
@@ -762,6 +770,7 @@ fun BibipetHistoryApp(savedInstanceState: Bundle? = null) {
             },
             modifier = Modifier.fillMaxSize()
         )
+        }
         }
     }
 
